@@ -2522,6 +2522,11 @@ html:not(#g) body .hm .hc-c>.hc-m{flex:1 1 auto;font-size:.72rem;color:var(--mut
 html[data-theme="dark"]:not(#g){--pg-bg:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base); --pg-bg-on:linear-gradient(rgba(255,255,255,.15),rgba(255,255,255,.15)),var(--g-base); --pg-edge:var(--g-edge); --pg-sh:var(--g-shadow),var(--g-hi)}
 html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base)!important; border-color:var(--g-edge)!important; box-shadow:var(--g-shadow),var(--g-hi)!important}
 </style>
+<style id="pj-drag">
+.hm .drop,.hm button.drop{outline:2px dashed var(--blue,#4C8DFF);outline-offset:3px}
+.hm .dragging{opacity:.45}
+.hm #hbody [draggable="true"]{cursor:grab}
+</style>
 </head><body>
 <div class="app">
   <nav aria-label="Salary tracker menu">
@@ -2555,7 +2560,7 @@ const svg = (d, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 
 /* ===== data ===== */
 const KEY = "pjfmy-salary", LAST = "pjfmy-salary-last", TRASH_DAYS = 30;
-const blank = () => ({ app: "salary", did: uid(), rate: 10, shifts: [], trash: [], bin: [], money: [], items: [], hmView: "grid", pins: [], built: {}, builtMod: 0, loans: { folders: [] }, loansMod: 0, theme: "dark", widgetOpen: true, layout: { split: false, size: 50, a: "home", b: "calendar" }, gone: {}, savedAt: 0, fileSaved: 0, fileSavedTime: 0, folderName: "" });
+const blank = () => ({ app: "salary", did: uid(), rate: 10, shifts: [], trash: [], bin: [], money: [], items: [], hmView: "grid", pins: [], built: {}, builtIn: {}, builtMod: 0, loans: { folders: [] }, loansMod: 0, theme: "dark", widgetOpen: true, layout: { split: false, size: 50, a: "home", b: "calendar" }, gone: {}, savedAt: 0, fileSaved: 0, fileSavedTime: 0, folderName: "" });
 const num = (v, d) => Number.isFinite(+v) && v !== null && v !== "" ? +v : d;
 function cleanShift(s){
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !Number.isFinite(s.start)) return null;
@@ -2606,7 +2611,7 @@ function clean(d){
   o.bin = (Array.isArray(d.bin) ? d.bin : []).map(cleanBin).filter(b => { if (!b) return false; if (!b.at || Date.now() - b.at < TRASH_DAYS * 864e5) return true; o.gone[b.id] = Math.max(b.mod, b.at); return false; });
   const l = o.layout || {}; o.layout = { split: !!l.split, size: Math.min(75, Math.max(25, num(l.size, 50))), a: PAGE_IDS.includes(l.a) ? l.a : "home", b: PAGE_IDS.includes(l.b) ? l.b : "calendar" };
   o.items = (Array.isArray(d.items) ? d.items : []).map(cleanItem).filter(Boolean); o.hmView = d.hmView === "list" ? "list" : "grid"; o.loans = cleanLoans(d.loans); o.loansMod = num(d.loansMod, 0);
-  o.built = {}; ["count", "used"].forEach(k => { if (d.built && typeof d.built[k] === "boolean") o.built[k] = d.built[k]; }); o.builtMod = num(d.builtMod, 0);
+  o.built = {}; ["count", "used"].forEach(k => { if (d.built && typeof d.built[k] === "boolean") o.built[k] = d.built[k]; }); o.builtIn = {}; ["count", "used"].forEach(k => { if (d.builtIn && typeof d.builtIn[k] === "string" && /^\w+$/.test(d.builtIn[k])) o.builtIn[k] = d.builtIn[k]; }); o.builtMod = num(d.builtMod, 0);
   o.pins = Array.isArray(d.pins) ? d.pins.filter(x => typeof x === "string" && /^\w+$/.test(x)) : []; o.pinsMod = num(o.pinsMod, 0);
   o.folderName = String(o.folderName || "");
   return o;
@@ -2696,7 +2701,7 @@ function mergeInto(base, inc){
   (inc.bin || []).forEach(b => { if (base.gone[b.id] !== undefined && base.gone[b.id] >= b.mod) return; const old = bn.get(b.id); if (!old || b.mod > old.mod) bn.set(b.id, JSON.parse(JSON.stringify(b))); });
   Object.entries(inc.gone).forEach(([id, when]) => { const old = bn.get(id); if (old && old.mod <= when) bn.delete(id); });
   base.bin = [...bn.values()];
-  if ((inc.builtMod || 0) > (base.builtMod || 0)) { base.built = inc.built; base.builtMod = inc.builtMod; }
+  if ((inc.builtMod || 0) > (base.builtMod || 0)) { base.built = inc.built; base.builtIn = inc.builtIn || {}; base.builtMod = inc.builtMod; }
   mergeLoans(base, inc);
   if ((inc.pinsMod || 0) > (base.pinsMod || 0)) { base.pins = inc.pins.slice(); base.pinsMod = inc.pinsMod; }
   else if (!inc.pinsMod && !base.pinsMod) base.pins = [...new Set([...base.pins, ...inc.pins])];
@@ -2877,7 +2882,8 @@ const hHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 const hHue = id => HM_COL[HM_KEYS[hHash(id) % HM_KEYS.length]];
 const hAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today" : d === 1 ? "1 day ago" : d < 30 ? d + " days ago" : ymd(new Date(t)).replace(/-/g, "."); };
 const words = s => (String(s).trim().match(/\S+/g) || []).length;
-const hCnt = id => { const k = hKids(id), f = k.filter(x => x.kind === "folder").length, n = k.filter(x => x.kind === "note").length, l = k.length - f - n, o = []; if (f) o.push(f + " folder" + (f > 1 ? "s" : "")); if (n) o.push(n + " note" + (n > 1 ? "s" : "")); if (l) o.push("Loans"); return o.length ? o.join(" \u00b7 ") : "Empty"; };
+const hBIn = id => { const f = store.builtIn && store.builtIn[id]; return f && hById(f) ? f : null; };
+const hCnt = id => { const k = hKids(id), kf = k.filter(x => x.kind === "folder").length, f = kf + hBuiltins().filter(b => hBIn(b.id) === id).length, n = k.filter(x => x.kind === "note").length, l = k.length - kf - n, o = []; if (f) o.push(f + " folder" + (f > 1 ? "s" : "")); if (n) o.push(n + " note" + (n > 1 ? "s" : "")); if (l) o.push("Loans"); return o.length ? o.join(" \u00b7 ") : "Empty"; };
 const hDesc = id => { const s = new Set([id]); let n = -1; while (s.size !== n) { n = s.size; store.items.forEach(i => { if (s.has(i.parent)) s.add(i.id); }); } return s; };
 const hBuiltins = () => { const n = new Date(), m = total(inMonth(n.getFullYear(), n.getMonth())), o = openShift(), k = liveMoney().length;
   const all = [{ id: "count", color: "#4FC9A0", name: "My salary count", note: o ? (o.breakAt ? "On break" : "Working now") : "Clock in, break, clock out", left: MONTHS[n.getMonth()], right: rm(m.rm) + " earned" },
@@ -2890,7 +2896,7 @@ function hBuilt(id, on){ store.built[id] = on; store.builtMod = Date.now(); pers
 function hBar(fid, cur){
   const path = []; for (let x = fid && hById(fid); x; x = x.parent ? hById(x.parent) : null) path.unshift(x);
   const up = fid ? hById(fid) : null, to = cur ? fid : (up && up.parent) || null, show = !!(fid || cur);
-  return `<div class="hm-bar">${show ? `<button type="button" class="hm-back" aria-label="Back" title="Back" onclick="hGoF(${to ? "'" + to + "'" : "null"})">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button>` : ""}<div class="hm-path" role="navigation" aria-label="Path"><button type="button" class="${show ? "" : "cur"}" onclick="hGoF(null)">Home</button>${path.map((x, i) => `<span>\u203A</span><button type="button" class="${!cur && i === path.length - 1 ? "cur" : ""}" onclick="hGoF('${x.id}')">${esc(x.name)}</button>`).join("")}${cur ? `<span>\u203A</span><button type="button" class="cur">${esc(cur)}</button>` : ""}</div><span class="hm-sp"></span></div>`;
+  return `<div class="hm-bar">${show ? `<button type="button" class="hm-back" aria-label="Back" title="Back" onclick="hGoF(${to ? "'" + to + "'" : "null"})">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button>` : ""}<div class="hm-path" role="navigation" aria-label="Path"><button type="button" data-drop="home" class="${show ? "" : "cur"}" onclick="hGoF(null)">Home</button>${path.map((x, i) => `<span>\u203A</span><button type="button" data-drop="${x.id}" class="${!cur && i === path.length - 1 ? "cur" : ""}" onclick="hGoF('${x.id}')">${esc(x.name)}</button>`).join("")}${cur ? `<span>\u203A</span><button type="button" class="cur">${esc(cur)}</button>` : ""}</div><span class="hm-sp"></span></div>`;
 }
 function hGoF(id){ homeView = "root"; hFolder = id || null; hQ = ""; render(); window.scrollTo(0, 0); }
 function hOpen(id){
@@ -2923,6 +2929,7 @@ function hDel(id){
   const sub = it.kind === "folder" ? (d.size > 1 ? (d.size - 1) + (d.size === 2 ? " item" : " items") + " inside" : "empty") : it.kind === "note" ? words(it.text) + (words(it.text) === 1 ? " word" : " words") : "your loan data stays saved";
   const bid = binAdd("item", { title: it.name, kind: it.kind, sub, from: it.parent || null, top: id, data: { items } });
   d.forEach(x => { store.gone[x] = n; });
+  ["count", "used"].forEach(k => { if (store.builtIn && d.has(store.builtIn[k])) { delete store.builtIn[k]; store.builtMod = n; } });
   store.items = store.items.filter(i => !d.has(i.id)); if (hFolder && d.has(hFolder)) hFolder = it.parent || null; if (noteId && d.has(noteId)) { noteId = null; homeView = "root"; }
   persist(); render(); toast("Moved to Trash.", () => binRestore(bid, true));
 }
@@ -2949,7 +2956,7 @@ function binRestore(id, quiet){
 function hPin(id){ const it = hById(id); if (!it) return; it.pin = !it.pin; it.mod = Date.now(); persist(); render(); }
 function hDup(id){ const it = hById(id); if (!it) return; const n = Date.now(); store.items.push({ ...it, id: uid(), name: (it.name + " copy").slice(0, 120), pin: false, created: n, mod: n }); persist(); render(); }
 function hMenuItems(id){
-  if (id === "count" || id === "used") { const o = [["Open", () => openFolderView(id)]]; if (!(id === "count" && openShift())) o.push("-", ["Remove from Home", () => { hBuilt(id, false); toast("Removed. Your records are kept. Use Add to bring it back."); }, 1]); return o; }
+  if (id === "count" || id === "used") { const o = [["Open", () => openFolderView(id)], ["Move to\u2026", () => hMoveDlg(id)]]; if (!(id === "count" && openShift())) o.push("-", ["Remove from Home", () => { hBuilt(id, false); toast("Removed. Your records are kept. Use Add to bring it back."); }, 1]); return o; }
   const it = hById(id); if (!it) return hAddItems();
   const open = ["Open", () => hOpen(id)], pin = [it.pin ? "Unpin" : "Pin to top", () => hPin(id)], cus = ["Customise…", () => hLookDlg("i", id)], mv = ["Move to…", () => hMoveDlg(id)];
   if (it.kind === "folder") return [open, pin, cus, ["New folder inside", () => hLookDlg("i", null, id)], mv, ["Properties", () => hProps(id)], "-", ["Delete folder", () => hDel(id), 1]];
@@ -3013,12 +3020,22 @@ function hMoveDlg(id){
   const w = (p, d) => hKids(p).filter(f => f.kind === "folder" && !bad.has(f.id)).forEach(f => { rows.push([f, d]); w(f.id, d + 1); }); w(null, 0);
   hDlg(`<h3>Move to…</h3><div class="hmv"><button type="button" onclick="hMove('${id}',null)">Home</button>${rows.map(([f, d]) => `<button type="button" style="padding-left:${14 + d * 18}px" onclick="hMove('${id}','${f.id}')">${esc(f.name)}</button>`).join("")}</div><div class="hrow"><button type="button" class="hm-btn" onclick="hDlgClose()">Cancel</button></div>`);
 }
-function hMove(id, to){ hDlgClose(); const it = hById(id); if (!it || (to && hDesc(id).has(to))) return; it.parent = to; it.mod = Date.now(); persist(); render(); }
+function hMove(id, to){ hDlgClose(); if (id === "count" || id === "used") { if (!store.builtIn) store.builtIn = {}; if (to && hById(to)) store.builtIn[id] = to; else delete store.builtIn[id]; store.builtMod = Date.now(); persist(); render(); return; } const it = hById(id); if (!it || (to && hDesc(id).has(to))) return; it.parent = to; it.mod = Date.now(); persist(); render(); }
 document.addEventListener("contextmenu", e => {
   const hm = e.target.closest && e.target.closest(".hm"); if (!hm || e.target.closest("input,textarea") || homeView !== "root" || !hm.querySelector("#hbody")) return;
   e.preventDefault(); const t = e.target.closest("[data-id]"), x = e.clientX, y = e.clientY;
   menu({ stopPropagation(){}, currentTarget: { getBoundingClientRect: () => ({ left: x, bottom: y - 8 }) } }, t ? hMenuItems(t.dataset.id) : hAddItems());
 });
+/* ----- drag a file or folder (also My salary count / used) onto a folder or a path name to move it (same as pjfmy) ----- */
+let hDrag = null;
+document.addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".hm #hbody [data-id]"); if (!t || homeView !== "root") return; hDrag = { id: t.dataset.id }; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.dataset.id); t.classList.add("dragging"); });
+document.addEventListener("dragend", () => { hDrag = null; document.querySelectorAll(".hm .drop, .hm .dragging").forEach(x => x.classList.remove("drop", "dragging")); });
+const hDropT = e => { if (!hDrag) return null; const t = e.target.closest && e.target.closest(".hm .hf[data-id], .hm .hrw[data-id], .hm [data-drop]"); if (!t) return null; let to; if (t.dataset.drop) to = t.dataset.drop === "home" ? null : t.dataset.drop; else { const it = hById(t.dataset.id); if (!it || it.kind !== "folder") return null; to = it.id; } if (to === hDrag.id || (to && hDesc(hDrag.id).has(to))) return null; return { t, to }; };
+document.addEventListener("dragover", e => { const d = hDropT(e); document.querySelectorAll(".hm .drop").forEach(x => { if (!d || x !== d.t) x.classList.remove("drop"); }); if (d) { e.preventDefault(); d.t.classList.add("drop"); } });
+document.addEventListener("drop", e => { const d = hDropT(e); if (!d) return; e.preventDefault(); const g = hDrag; hDrag = null; document.querySelectorAll(".hm .drop, .hm .dragging").forEach(x => x.classList.remove("drop", "dragging")); hMove(g.id, d.to); });
+/* every card in the Home list can be picked up with the mouse */
+(() => { let q = 0; const mark = () => { q = 0; document.querySelectorAll(".hm #hbody [data-id]").forEach(x => { if (x.getAttribute("draggable") !== "true") x.setAttribute("draggable", "true"); }); };
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(mark); }).observe(document.documentElement, { childList: true, subtree: true }); })();
 /* ----- shared card pieces ----- */
 const hSort = a => a.slice().sort((x, y) => hSortBy === "name" ? x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: "base" }) : hSortBy === "size" ? blen(y) - blen(x) : hSortBy === "modified" ? (y.mod || 0) - (x.mod || 0) : (y.created || 0) - (x.created || 0)).sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0));
 const hSty = x => "--hc:" + (x.color || hHue(x.id)) + ";" + (x.img ? `background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),url('${x.img}');` : "");
@@ -3041,7 +3058,7 @@ function hRefresh(){
   const q = hQ.trim().toLowerCase(), has = s => !q || String(s).toLowerCase().includes(q), list = store.hmView === "list";
   const pool = q ? store.items : hKids(hFolder);
   const fol = hSort(pool.filter(i => i.kind === "folder" && has(i.name))), fil = hSort(pool.filter(i => i.kind !== "folder" && has(i.name + " " + (i.text || ""))));
-  const bi = hFolder ? [] : hBuiltins().filter(b => has(b.name));
+  const bi = hBuiltins().filter(b => has(b.name) && (q || hBIn(b.id) === hFolder));
   const dots = id => `<button type="button" class="hm-dots" aria-label="More" onclick="hDots(event,'${id}')">⋮</button>`;
   const open = x => "hOpen('" + x.id + "')";
   const fCard = x => hFCard(x, open(x), dots(x.id), "Created " + hAgo(x.created), hCnt(x.id));
@@ -3450,12 +3467,12 @@ async function importPhone(inp){
     const loans = (o, k) => new Map([...lRecs(o.loans)].filter(r => r[1][2] === k).map(r => [r[0], r[1][1]]));
     const work = [n.added.length, n.updated, n.removed], used = [n.mAdded, n.mUpdated, n.mRemoved];
     const rows = [["Salary count", work], ["Salary used", used], ["Folders and notes", diff(items(before), items(next))], ["Loan folders", diff(loans(before, "f"), loans(next, "f"))], ["Loan people", diff(loans(before, "u"), loans(next, "u"))], ["Loan notes", diff(loans(before, "e"), loans(next, "e"))], ["Trash", diff(new Map(before.bin.map(b => [b.id, String(b.mod)])), new Map(next.bin.map(b => [b.id, String(b.mod)])))]];
-    const looks = o => JSON.stringify([o.built, o.pins.slice().sort()]);
+    const looks = o => JSON.stringify([o.built, o.builtIn, o.pins.slice().sort()]);
     if (!rows.some(r => r[1].some(Boolean)) && looks(before) === looks(next)) return toast("Nothing new in that file.");
     const clash = next.shifts.filter(s => n.added.includes(s.id) && next.shifts.some(x => x.id !== s.id && s.start < (x.end || Date.now()) && (s.end || Date.now()) > x.start)).length;
     const text = rows.filter(r => r[1].some(Boolean)).map(r => r[0] + ": " + r[1][0] + " new, " + r[1][1] + " updated, " + r[1][2] + " deleted").join("\n") || "Only pins or the way Home looks changed.";
     if (!confirm("IMPORT FROM PHONE\n\n" + text + (clash ? "\n\nWARNING: " + clash + " new entry(ies) overlap hours you already have. Check them afterwards so you are not counting twice." : "") + "\n\nPress OK to add these to your data.")) return;
-    ["shifts", "trash", "bin", "money", "gone", "items", "loans", "loansMod", "built", "builtMod", "pins", "pinsMod"].forEach(k => { store[k] = next[k]; }); lWatch(); editId = null; draft = null; mEdit = null; mDraft = null; lDraft = null; fileMsg = "";
+    ["shifts", "trash", "bin", "money", "gone", "items", "loans", "loansMod", "built", "builtIn", "builtMod", "pins", "pinsMod"].forEach(k => { store[k] = next[k]; }); lWatch(); editId = null; draft = null; mEdit = null; mDraft = null; lDraft = null; fileMsg = "";
     persist(); render(); toast("Phone entries imported.");
   } catch (e) { fileMsg = "Could not import that file. " + e.message; refreshStorage(); }
 }
