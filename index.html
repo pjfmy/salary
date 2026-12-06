@@ -3448,7 +3448,7 @@ function indicators(){
   if (l) l.hidden = fileState !== "needs";
 }
 function saveFile(){ store.savedAt = store.savedAt || Date.now(); download(FNAME, dataHtml()); store.fileSaved = store.savedAt; store.fileSavedTime = Date.now(); keepCopy(); refreshStorage(); toast("File saved to your downloads."); }
-function exportPhone(){ download("pjfmy-salary-phone.html", dataHtml(true)); toast("Phone copy saved. Send it to your phone."); }
+function exportPhone(){ download("pjfmy-salary_phone.html", dataHtml(true)); toast("Phone copy saved. Send it to your phone."); }
 async function sendToPc(){
   const name = "pjfmy-salary-from-phone.html", at = store.savedAt, text = dataHtml(true);
   try {
