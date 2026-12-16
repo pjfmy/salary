@@ -2527,6 +2527,10 @@ html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(v
 .hm .dragging{opacity:.45}
 .hm #hbody [draggable="true"]{cursor:grab}
 </style>
+<style id="pj-fast">
+/* speed: the small buttons repeated on every card / row had their own blur layer (100+ on Home). Their fill stays, only the extra blur is gone. */
+html:not(#g) body :is(.hm-dots,.hf .hm-btn,.hc .hm-btn,.limgs .btn){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+</style>
 </head><body>
 <div class="app">
   <nav aria-label="Salary tracker menu">
@@ -2635,10 +2639,13 @@ function startData(){
   const last = !PHONE && lsGet(LAST); store = (last && browserCopy(last)) || blank();
 }
 const dirty = () => (store.savedAt || 0) > (store.fileSaved || 0);
-function keepCopy(){ safetyOK = lsSet(copyKey(store.did), JSON.stringify(store)) && (PHONE || lsSet(LAST, store.did)); }
+function keepCopy(){ clearTimeout(kcT); kcT = 0; safetyOK = lsSet(copyKey(store.did), JSON.stringify(store)) && (PHONE || lsSet(LAST, store.did)); }
+let kcT = 0;
+/* the browser safety copy is written a moment after the last change (one write for a burst of changes), and at once when the page is hidden or closed */
+function keepCopySoon(){ if (!kcT) kcT = setTimeout(keepCopy, 600); }
 /* every loan folder, person and note, by id: [record, what it looks like, kind, id of the one it is inside] */
 function lRecs(l){
-  const m = new Map(), sig = (x, skip, p) => { const o = Object.assign({}, x); delete o.mod; delete o[skip]; return JSON.stringify([p, o]); };
+  const m = new Map(), pic = a => a.length + ":" + a.map(x => x.length + x.slice(-24)).join(","), sig = (x, skip, p) => { const o = Object.assign({}, x); delete o.mod; delete o[skip]; if (o.images) o.images = pic(o.images); return JSON.stringify([p, o]); };
   l.folders.forEach(f => { m.set(f.id, [f, sig(f, "users", ""), "f", ""]); f.users.forEach(u => { m.set(u.id, [u, sig(u, "entries", f.id), "u", f.id]); u.entries.forEach(e => m.set(e.id, [e, sig(e, "", u.id), "e", u.id])); }); });
   return m;
 }
@@ -2710,7 +2717,7 @@ function mergeInto(base, inc){
 }
 function persist(quiet){
   if (!quiet) { lTrack(); store.savedAt = Math.max(Date.now(), (store.savedAt || 0) + 1); autoSave(); }
-  keepCopy(); indicators();
+  keepCopySoon(); indicators();
 }
 
 /* ===== maths ===== */
@@ -3729,8 +3736,9 @@ function tick(){
 }
 let lastDay = todayStr();
 setInterval(() => { tick(); if (todayStr() !== lastDay) { lastDay = todayStr(); render(); } }, 1000);
+window.addEventListener("pagehide", () => { if (kcT) keepCopy(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { keepCopy(); if (dirty()) { clearTimeout(timer); writeToFile(); } } });
-window.addEventListener("beforeunload", e => { if (dirty() && (!safetyOK || fh)) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (kcT) keepCopy(); if (dirty() && (!safetyOK || fh)) { e.preventDefault(); e.returnValue = ""; } });
 initFile();
 
 /* header and bottom bar open and close like the study app */
