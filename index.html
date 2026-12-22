@@ -1797,11 +1797,10 @@ html:not(#g) body .flash .face,html[data-theme="dark"]:not(#g) body .flash .face
   html:not(#g) body .layoutbar#layoutbar,html.ah-off:not(#g) body .layoutbar#layoutbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;min-height:0!important}
   html body #layoutbar .brand{order:0;margin:0;flex:none}
   html body #layoutbar .clock{order:1;flex:1 1 0;min-width:0;margin:0!important;white-space:normal;text-align:center;font-size:.8rem;white-space:nowrap;line-height:1.3;padding:0 2px}
-  html body #layoutbar #viewBtn{order:2}
+  html body #layoutbar #pjFs{order:2;flex:none}
   html body #layoutbar #pomoWrap{order:3;flex:none}
   html body #layoutbar .themes{order:4;flex:none}
   html body #layoutbar #loadPill:not([hidden]){order:0;flex:none;font-size:.72rem;padding:0 10px}
-  html body:not(:has(#main.splitmain)) #layoutbar #viewBtn{display:none!important}
   html:not(#g) body #layoutbar .hb,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;border:1px solid var(--pg-edge,var(--g-edge));background:var(--pg-bg,var(--g-chip));box-shadow:var(--pg-sh,var(--g-hi))}
   html:not(#g) body #layoutbar .hb svg,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn svg{width:19px;height:19px}
   html body #layoutbar #pomoBtn.here .pn{display:none}
@@ -2147,11 +2146,10 @@ body:not(:has(.bk-stage)) #bkPanel{display:none}
   html:not(#g) body .layoutbar#layoutbar,html.ah-off:not(#g) body .layoutbar#layoutbar{position:sticky;top:8px;left:auto;transform:none;width:auto;max-width:none;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:58px;margin:0 0 14px;padding:8px 9px 8px 18px;box-sizing:border-box;border-radius:999px;border:1px solid var(--g-edge);background:var(--g-bar);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow),var(--g-hi)}
   html body #layoutbar .brand{order:0;margin:0;flex:none}
   html body #layoutbar .clock{order:1;flex:1 1 0;min-width:0;margin:0!important;white-space:normal;text-align:center;font-size:.68rem;line-height:1.3;padding:0 2px}
-  html body #layoutbar #viewBtn{order:2}
+  html body #layoutbar #pjFs{order:2;flex:none}
   html body #layoutbar #pomoWrap{order:3;flex:none}
   html body #layoutbar .themes{order:4;flex:none}
   html body #layoutbar #loadPill:not([hidden]){order:0;flex:none;font-size:.72rem;padding:0 10px}
-  html body:not(:has(#main.splitmain)) #layoutbar #viewBtn{display:none}
   html:not(#g) body #layoutbar .hb,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;border:1px solid var(--pg-edge,var(--g-edge));background:var(--pg-bg,var(--g-chip));box-shadow:var(--pg-sh,var(--g-hi))}
   html:not(#g) body #layoutbar .hb svg,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn svg{width:19px;height:19px}
   html body #layoutbar #pomoBtn.here .pn{display:none}
@@ -2617,7 +2615,7 @@ ul[data-todo]>li[data-done="1"]{text-decoration:line-through;opacity:.6}
 #qnDraw .qd-c.on{border-color:var(--blue,#3A5BD9)}
 #qnDraw input[type=range]{width:110px}
 @media(max-width:560px){.qn-state{display:none}.qn-title{font-size:1.1rem}}
-html:not(#g) body button#pjFs.pjfs-in{flex:none!important;min-width:0!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer}
+html:not(#g) body #layoutbar button#pjFs{cursor:pointer}
 </style>
 <script>const APP = { css: [...document.querySelectorAll("style")].map(s => s.textContent), src: document.currentScript.textContent };
 const EMBED = document.getElementById("pjfmy-data");
@@ -2691,7 +2689,7 @@ function clean(d){
   o.trash = (Array.isArray(d.trash) ? d.trash : []).map(cleanShift).filter(s => { if (!s) return false; if (Date.now() - s.at < TRASH_DAYS * 864e5) return true; o.gone[s.id] = Math.max(s.mod, s.at); return false; });
   o.money = (Array.isArray(d.money) ? d.money : []).map(cleanMoney).filter(m => { if (!m) return false; if (!m.at || Date.now() - m.at < TRASH_DAYS * 864e5) return true; o.gone[m.id] = Math.max(m.mod, m.at); return false; });
   o.bin = (Array.isArray(d.bin) ? d.bin : []).map(cleanBin).filter(b => { if (!b) return false; if (!b.at || Date.now() - b.at < TRASH_DAYS * 864e5) return true; o.gone[b.id] = Math.max(b.mod, b.at); return false; });
-  const l = o.layout || {}; o.layout = { split: !!l.split, size: Math.min(75, Math.max(25, num(l.size, 50))), a: PAGE_IDS.includes(l.a) ? l.a : "home", b: PAGE_IDS.includes(l.b) ? l.b : "calendar" };
+  const l = o.layout || {}; o.layout = { split: false, size: Math.min(75, Math.max(25, num(l.size, 50))), a: PAGE_IDS.includes(l.a) ? l.a : "home", b: PAGE_IDS.includes(l.b) ? l.b : "calendar" };
   o.items = (Array.isArray(d.items) ? d.items : []).map(cleanItem).filter(Boolean); o.hmView = d.hmView === "list" ? "list" : "grid"; o.loans = cleanLoans(d.loans); o.loansMod = num(d.loansMod, 0);
   o.built = {}; ["count", "used"].forEach(k => { if (d.built && typeof d.built[k] === "boolean") o.built[k] = d.built[k]; }); o.builtIn = {}; ["count", "used"].forEach(k => { if (d.builtIn && typeof d.builtIn[k] === "string" && /^\w+$/.test(d.builtIn[k])) o.builtIn[k] = d.builtIn[k]; }); o.builtMod = num(d.builtMod, 0);
   o.pins = Array.isArray(d.pins) ? d.pins.filter(x => typeof x === "string" && /^\w+$/.test(x)) : []; o.pinsMod = num(o.pinsMod, 0);
@@ -2841,11 +2839,10 @@ function toast(t, undo){
 /* ===== header, menus, layout ===== */
 let page = "home", active = "a";
 const PAGES = [["home", "Home"], ["calendar", "Calendar"], ["log", "Log"], ["saving", "Storage"], ["trash", "Trash"]];
-const ICONS = { full: svg('<rect x="3" y="4" width="18" height="16" rx="3"/>'), split: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/>'),
+const ICONS = { 
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>') };
 function renderBar(){
   $("layoutbar").innerHTML = `<span class="brand">pjfmy</span><button class="btn small alt" id="loadPill" onclick="loadFromFile()" hidden>Load saved data</button><span class="clock" id="clock">${nowText()}</span>` +
-    `<button type="button" class="hb" id="viewBtn" title="View" aria-label="View" aria-haspopup="menu" onclick="hbView(event)">${store.layout.split ? ICONS.split : ICONS.full}</button>` +
     (`<span class="pomowrap" id="pomoWrap"><button type="button" id="pomoBtn" onclick="headClock()">${svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 2)}<span class="pn"></span></button></span>`) +
     `<span class="themes"><button type="button" class="hb" id="modeBtn" title="Mode" aria-label="Mode" aria-haspopup="menu" onclick="hbMode(event)">${store.theme === "light" ? ICONS.sun : ICONS.moon}</button></span>`;
   paintClockBtn(); indicators();
@@ -2866,7 +2863,6 @@ function menu(e, items){
 }
 document.addEventListener("click", menuClose); document.addEventListener("keydown", e => { if (e.key === "Escape") menuClose(); });
 const mi = (icon, name, on) => `<span class="mi">${icon}<span>${on ? "<strong>" + name + "</strong>" : name}</span></span>`;
-function hbView(e){ const one = !store.layout.split; menu(e, [[mi(ICONS.full, "Full", one), () => setLayout(false)], [mi(ICONS.split, "Split", !one), () => setLayout(true)]]); }
 function hbMode(e){ const l = store.theme === "light"; menu(e, [[mi(ICONS.sun, "Light", l), () => setTheme("light")], [mi(ICONS.moon, "Dark", !l), () => setTheme("dark")]]); }
 function applyTheme(){ document.documentElement.setAttribute("data-theme", store.theme); }
 function setTheme(t){ store.theme = t; persist(); applyTheme(); renderBar(); }
@@ -4202,18 +4198,14 @@ function qnClean(h){
   };
   d.addEventListener("fullscreenchange", paint); d.addEventListener("webkitfullscreenchange", paint);
   paint();
-  /* Home and folders: the button sits in the top row, right after Add. Other screens: no button. */
-  const home = () => {
-    const row = [...d.querySelectorAll(".hm-top")].find(x => x.getClientRects().length);
-    if (!row) { b.remove(); return; }
-    const add = row.querySelector(".hm-btn.pri"), q = row.querySelector(".hm-search");
-    if (b.parentNode !== row) { b.className = "hm-btn pjfs-in"; row.insertBefore(b, q); }
-    const h = (add || q).offsetHeight; if (h && (b.offsetWidth !== h || b.offsetHeight !== h)) b.style.cssText = "width:" + h + "px!important;height:" + h + "px!important";
+  /* The button sits in the header. The header is redrawn often, so put it back each time. */
+  b.className = "hb";
+  const place = () => {
+    const bar = d.getElementById("layoutbar"); if (!bar || b.parentNode === bar) return;
+    bar.insertBefore(b, bar.querySelector("#pomoWrap, .themes"));
   };
-  let due = 0; const later = () => { if (!due) due = requestAnimationFrame(() => { due = 0; home(); }); };
-  new MutationObserver(later).observe(d.body, { childList: true, subtree: true });
-  new MutationObserver(later).observe(root, { attributes: true, attributeFilter: ["data-pg"] });
-  addEventListener("resize", later); home();
+  new MutationObserver(place).observe(d.body, { childList: true, subtree: true });
+  place();
 })();
 </script>
 </body></html>
