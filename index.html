@@ -4207,5 +4207,93 @@ function qnClean(h){
   new MutationObserver(place).observe(d.body, { childList: true, subtree: true });
   place();
 })();
+;
+/* header bell: a daily report of work, earnings, salary used and loans */
+(function(){
+  if (window.__pjBell) return; window.__pjBell = 1;
+  const d = document; let pg = null, sc = null, openDay = todayStr(), seen = {};
+  const SEEN = "pjfmy-salary-report-seen";
+  try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch (e) {}
+  const c = n => Math.round(n * 100) / 100;
+  function days(){
+    const m = new Map(), get = k => m.get(k) || m.set(k, { date: k, work: [], inn: [], out: [], loan: [] }).get(k);
+    get(todayStr());
+    store.shifts.forEach(s => get(s.date).work.push(s));
+    liveMoney().forEach(x => get(x.date)[x.type === "in" ? "inn" : "out"].push(x));
+    store.loans.folders.forEach(f => f.users.forEach(u => u.entries.forEach(e => get(e.date).loan.push({ e, u, f }))));
+    return [...m.values()].filter(x => x.date <= todayStr()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+  }
+  const sig = x => [x.work.map(s => s.id + s.mod), x.inn.map(y => y.id + y.amount), x.out.map(y => y.id + y.amount), x.loan.map(y => y.e.id + y.e.amt)].join("|");
+  const has = x => x.work.length + x.inn.length + x.out.length + x.loan.length > 0;
+  const week = () => ymd(new Date(Date.now() - 6 * 864e5));
+  const fresh = x => has(x) && x.date >= week() && seen[x.date] !== sig(x);
+  const sums = x => ({ t: total(x.work), inn: sumOf(x.inn), out: sumOf(x.out), loan: c(x.loan.reduce((a, y) => a + y.e.amt, 0)) });
+  const line = (name, sub, val, cls) => `<div class="rp-line"><span>${esc(name)}<small>${esc(sub)}</small></span><b class="${cls || ""}">${val}</b></div>`;
+  const part = (h, sum, rows, page) => `<div class="rp-part"><div class="rp-h"><span>${h}</span><span>${sum}</span></div>${rows.join("") || "<small>Nothing this day</small>"}${rows.length && page ? `<button type="button" class="btn small alt" data-go="${page}">Open</button>` : ""}</div>`;
+  function card(x){
+    const s = sums(x), open = x.date === openDay;
+    const name = x.date === todayStr() ? "Today" : x.date === ymd(new Date(Date.now() - 864e5)) ? "Yesterday" : fmtDay(x.date);
+    const short = [s.t.ms ? "Worked " + dur(s.t.ms) + ", earned " + rm(s.t.rm) : "", s.inn ? "Money in " + rm(s.inn) : "", s.out ? "Used " + rm(s.out) : "", x.loan.length ? "Loans " + lSigned(s.loan) : ""].filter(Boolean).join(" · ") || "No records yet";
+    const body = !open ? "" :
+      part("Work and earnings", rm(s.t.rm), x.work.map(w => line(t12(w.start) + " to " + (w.end ? t12(w.end) : "now"), dur(paidMs(w)) + (w.note ? ", " + w.note : ""), rm(pay(w)))), "log") +
+      (x.inn.length ? part("Money received", rm(s.inn), x.inn.map(m => line(m.note || "Money in", "", rm(m.amount), "lpos"))) : "") +
+      part("Salary used", rm(s.out), x.out.map(m => line(m.note || CATS[m.cat][0], CATS[m.cat][0], rm(m.amount), "lneg"))) +
+      part("Loans", lSigned(s.loan) || rm(0), x.loan.map(y => line(y.u.name, [y.f.name, y.e.text].filter(Boolean).join(", "), lSigned(y.e.amt), lCls(y.e.amt))));
+    return `<section class="${fresh(x) ? "new" : ""}"><button type="button" class="rp-top" data-day="${x.date}" aria-expanded="${open}"><strong>${name}</strong><small>${short}</small></button>${body}</section>`;
+  }
+  function draw(){
+    if (!pg) return; const keep = pg.scrollTop;
+    pg.innerHTML = `<div class="rp-title"><h1>Daily reports</h1><button type="button" class="rp-x" aria-label="Close">×</button></div>` + days().map(card).join("");
+    pg.scrollTop = keep;
+  }
+  const close = () => { if (!pg) return; days().forEach(x => { seen[x.date] = sig(x); }); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {} pg.remove(); sc.remove(); pg = sc = null; paint(); };
+  function open(){
+    if (pg) return close();
+    openDay = todayStr();
+    sc = d.createElement("div"); sc.id = "rpScrim"; sc.onclick = close;
+    pg = d.createElement("div"); pg.id = "rpPage"; pg.setAttribute("role", "dialog"); pg.setAttribute("aria-label", "Daily reports");
+    pg.onclick = ev => {
+      const q = a => ev.target.closest(a); let x;
+      if (q(".rp-x")) return close();
+      if ((x = q("[data-go]"))) { const p = x.dataset.go; close(); return go(p); }
+      if ((x = q("[data-day]"))) { openDay = openDay === x.dataset.day ? "" : x.dataset.day; draw(); }
+    };
+    d.body.append(sc, pg); draw();
+  }
+  const btn = d.createElement("button"); btn.type = "button"; btn.id = "pjBell"; btn.className = "hb"; btn.title = "Daily reports"; btn.setAttribute("aria-label", "Daily reports");
+  btn.innerHTML = svg('<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4"/>', 2) + "<i></i>";
+  btn.onclick = e => { e.stopPropagation(); menuClose(); open(); };
+  const place = () => { const bar = d.getElementById("layoutbar"); if (bar && btn.parentNode !== bar) bar.insertBefore(btn, bar.querySelector(":scope > .themes")); };
+  const paint = () => { const n = String(days().filter(fresh).length || ""), i = btn.querySelector("i"); if (i.textContent !== n) i.textContent = n; };
+  d.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  const css = d.createElement("style");
+  css.textContent = `html body #layoutbar #pjBell{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+#pjBell svg{width:18px;height:18px}#pjBell i{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;border-radius:9px;background:#C73A3A;color:#fff;font:700 11px/17px sans-serif;font-style:normal}#pjBell i:empty{display:none}
+#rpScrim{position:fixed;inset:0;z-index:100001;background:transparent}
+#rpPage{position:fixed;top:0;bottom:0;right:0;width:min(420px,100%);z-index:100002;overflow:auto;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 14px 30px;background:var(--paper,var(--bg,#000));color:var(--ink)}
+.rp-title,.rp-h,.rp-line{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-title h1{font-size:1.35rem;margin:0}
+html body #rpPage .rp-x{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1.4rem;cursor:pointer}
+#rpPage section{margin-top:12px;padding:12px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card)}#rpPage section.new{border-left:4px solid #3DDC84}
+html body #rpPage .rp-top{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+#rpPage small{display:block;color:var(--muted)}.rp-part{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rp-h{font-weight:800}
+html:not(#g):not(#h) body #layoutbar .brand{order:0!important}
+html:not(#g):not(#h) body #layoutbar #loadPill{order:0!important}
+html:not(#g):not(#h) body #layoutbar #clock{order:1!important}
+html:not(#g):not(#h) body #layoutbar #pomoWrap{order:2!important}
+html:not(#g):not(#h) body #layoutbar #pjBell{order:3!important}
+html:not(#g):not(#h) body #layoutbar .themes{order:4!important}
+html:not(#g):not(#h) body #layoutbar #pjFs{order:5!important}
+@media (min-width:601px){
+html body #rpPage{background:transparent}
+html body #rpPage section{background:#121212;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+html[data-theme=light] body #rpPage section{background:#fff;box-shadow:0 10px 30px rgba(39,50,74,.18)}
+html body #rpPage .rp-title h1{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 18px;font-size:1.25rem}
+}
+.rp-line{padding:7px 0;overflow-wrap:anywhere}.rp-line span{min-width:0}.rp-line b{white-space:nowrap}.rp-part .btn{margin-top:6px}`;
+  d.head.appendChild(css);
+  new MutationObserver(place).observe(d.body, { childList: true, subtree: true });
+  place(); paint();
+  setInterval(() => { paint(); }, 5000);
+})();
 </script>
 </body></html>
