@@ -780,6 +780,16 @@ html:not(#g) body #pomoBtn.here{box-shadow:inset 0 0 0 1.5px var(--blue)}
 html,body,*{scrollbar-width:none; -ms-overflow-style:none}
 *::-webkit-scrollbar{display:none; width:0; height:0}
 html:not(#g) body select::picker(select){scrollbar-width:none}
+/* round scrollbar that stays inside rounded boxes */
+@supports selector(::-webkit-scrollbar){
+body,body *{scrollbar-width:auto!important;scrollbar-color:auto!important}
+html,body{scrollbar-width:none!important}
+body *::-webkit-scrollbar{display:block!important;width:12px!important;height:0!important}
+body *::-webkit-scrollbar-track{background:transparent;margin:18px 0}
+body *::-webkit-scrollbar-thumb{background:rgba(135,140,150,.55);background-clip:padding-box;border:3px solid transparent;border-radius:99px;min-height:40px}
+body *::-webkit-scrollbar-button,body *::-webkit-scrollbar-corner{display:none;background:transparent}
+}
+
 /* ===== HEADER SEARCH BAR (glass) ===== */
 html:not(#g) body .layoutbar .hsearch{position:relative; display:flex; align-items:center; width:clamp(150px,26vw,300px); flex:none}
 html:not(#g) body .layoutbar .hsearch svg{position:absolute; left:11px; width:15px; height:15px; opacity:.7; pointer-events:none}
@@ -2829,6 +2839,7 @@ const headClock = () => { openShift() ? clockOut() : clockIn(); };
 
 /* ===== toast ===== */
 function toast(t, undo){
+  if (window.pjNotify) return window.pjNotify(t, undo);
   const old = $("sToast"); if (old) old.remove();
   const d = document.createElement("div"); d.id = "sToast"; d.className = "stoast"; d.setAttribute("role", "status");
   d.innerHTML = "<span>" + esc(t) + "</span>" + (undo ? '<button type="button" class="btn small">Undo</button>' : "");
@@ -2922,11 +2933,9 @@ const shiftRow = (s, click, acts) => `<div class="ev" onclick="${click}"><i styl
 function renderWidget(){
   const w = $("widget"); if (!w) return; const L = store.layout, onCal = L.a === "calendar" || (L.split && L.b === "calendar");
   w.hidden = onCal; if (onCal) return;
-  const list = inMonth(wY, wM), t = total(list), lt = lTot(), lAll = [...loanDays()].flatMap(([d, x]) => x.list.map(y => ({ d, ...y }))).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 3);
-  if (store.widgetOpen === false) { w.innerHTML = `<div class="wmin"><span>Today ${new Date().getDate()}</span><span>${MONTHS[wM].slice(0, 3)}: <b>${rm(t.rm)}</b> · ${dur(t.ms)}</span><span>Loans so far: <b class="${lCls(lt)}">${lAmt(lt)}</b></span><button class="btn small" onclick="toggleWidget()">Show</button></div>`; return; }
-  w.innerHTML = `<div class="whalf"><div class="wcal"><div class="row"><button class="wbtn" onclick="wNav(-1)" aria-label="Previous month">&lsaquo;</button><b class="wtitle" onclick="go('calendar')">${MONTHS[wM]} ${wY}</b><button class="wbtn" onclick="wNav(1)" aria-label="Next month">&rsaquo;</button></div>${miniGrid(wY, wM)}<div class="wkey"><span><u style="background:#2E9E6B"></u>Work</span><span><u style="background:#9B6BFF"></u>Loan</span></div></div>
-    <div class="wup"><div class="row"><b>Recent work</b><button class="btn small" onclick="toggleWidget()">Hide</button></div>${list.length ? sorted(list).slice(0, 3).map(s => shiftRow(s, "wPick('" + s.date + "')")).join("") : "<small>No work recorded this month.</small>"}
-      <div class="row wlh"><b>Loans so far</b><b class="${lCls(lt)}">${lAmt(lt)}</b></div>${lAll.length ? lAll.map(x => `<div class="ev" onclick="wPick('${x.d}')"><i style="background:${x.e.amt > 0 ? "#2E9E6B" : "#D64545"}"></i><div><b class="${lCls(x.e.amt)}">${lSigned(x.e.amt)}</b><small>${esc(x.u.name)} · ${fmtDay(x.d)}</small></div></div>`).join("") : "<small>No loan notes yet.</small>"}</div></div>`;
+  const l = todayList(), t = total(l), n = new Date();
+  const text = openShift() ? "Working now: <b>" + dur(t.ms) + "</b> \u00b7 " + rm(t.rm) : l.length ? "Today: <b>" + dur(t.ms) + "</b> at work \u00b7 " + rm(t.rm) : "No work recorded today";
+  w.innerHTML = `<div class="wmin"><span>${n.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span><span class="wnext" onclick="wPick('${todayStr()}')">${text}</span><span class="wics"><button type="button" class="btn small wic" data-bell aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/></svg><i>${window.pjCount ? window.pjCount() : ""}</i></button></span></div>`;
 }
 function toggleWidget(){ store.widgetOpen = store.widgetOpen === false; persist(true); renderWidget(); }
 function wNav(d){ const x = new Date(wY, wM + d, 1); wY = x.getFullYear(); wM = x.getMonth(); renderWidget(); }
@@ -3620,7 +3629,7 @@ async function initFile(){
   } catch (e) { fileState = "none"; fh = null; }
   refreshStorage();
 }
-let stQ = "", stFil = "all", stSort = "recent", stSortSet = false, stOpen = true, stSearchOn = false, stGrid = lsGet("pjfmy-salary-grid") === "1";
+let stQ = "", stFil = "all", stSort = "recent", stSortSet = false, stOpen = false, stSearchOn = false, stGrid = lsGet("pjfmy-salary-grid") === "1";
 const size = n => n > 1048576 ? (n / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const blen = o => new Blob([typeof o === "string" ? o : JSON.stringify(o)]).size;
 const ST_FIL = [["all", "All"], ["work", "Work"], ["money", "Money"], ["note", "Notes"], ["loan", "Loans"]];
@@ -4211,7 +4220,7 @@ function qnClean(h){
 /* header bell: a daily report of work, earnings, salary used and loans */
 (function(){
   if (window.__pjBell) return; window.__pjBell = 1;
-  const d = document; let pg = null, sc = null, openDay = todayStr(), seen = {};
+  const d = document; let pg = null, sc = null, mode = "n", openDay = todayStr(), seen = {};
   const SEEN = "pjfmy-salary-report-seen";
   try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch (e) {}
   const c = n => Math.round(n * 100) / 100;
@@ -4235,65 +4244,122 @@ function qnClean(h){
     const name = x.date === todayStr() ? "Today" : x.date === ymd(new Date(Date.now() - 864e5)) ? "Yesterday" : fmtDay(x.date);
     const short = [s.t.ms ? "Worked " + dur(s.t.ms) + ", earned " + rm(s.t.rm) : "", s.inn ? "Money in " + rm(s.inn) : "", s.out ? "Used " + rm(s.out) : "", x.loan.length ? "Loans " + lSigned(s.loan) : ""].filter(Boolean).join(" · ") || "No records yet";
     const body = !open ? "" :
-      part("Work and earnings", rm(s.t.rm), x.work.map(w => line(t12(w.start) + " to " + (w.end ? t12(w.end) : "now"), dur(paidMs(w)) + (w.note ? ", " + w.note : ""), rm(pay(w)))), "log") +
+      part("At work", (s.t.ms ? dur(s.t.ms) : "0h") + " \u00b7 " + rm(s.t.rm), x.work.map(w => line(t12(w.start) + " to " + (w.end ? t12(w.end) : "now"), dur(paidMs(w)) + (w.note ? ", " + w.note : ""), rm(pay(w)))), "log") +
       (x.inn.length ? part("Money received", rm(s.inn), x.inn.map(m => line(m.note || "Money in", "", rm(m.amount), "lpos"))) : "") +
       part("Salary used", rm(s.out), x.out.map(m => line(m.note || CATS[m.cat][0], CATS[m.cat][0], rm(m.amount), "lneg"))) +
       part("Loans", lSigned(s.loan) || rm(0), x.loan.map(y => line(y.u.name, [y.f.name, y.e.text].filter(Boolean).join(", "), lSigned(y.e.amt), lCls(y.e.amt))));
     return `<section class="${fresh(x) ? "new" : ""}"><button type="button" class="rp-top" data-day="${x.date}" aria-expanded="${open}"><strong>${name}</strong><small>${short}</small></button>${body}</section>`;
   }
+  /* messages are kept until you mark them read */
+  const KEY = "pjfmy-salary-inbox"; let box = [], last = 0;
+  try { box = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+  if (!Array.isArray(box)) box = [];
+  const keepBox = () => { try { localStorage.setItem(KEY, JSON.stringify(box)); } catch (e) {} };
+  const targetOf = t => /trash/i.test(t) ? "trash" : /file|download|data|duplicat/i.test(t) ? "saving" : /salary|spending/i.test(t) ? "used" : /entr|clock|work|import/i.test(t) ? "log" : "home";
+  const openTo = (to, ref) => {
+    close();
+    if (to === "used") return openFolderView("used");
+    if (to !== "trash") return go(to);
+    openTrash();
+    if (ref) setTimeout(() => { const r = d.querySelector('.tr-row[data-id="' + ref + '"]'); if (r) { r.classList.add("pj-hit"); r.scrollIntoView({ block: "center" }); } }, 300);
+  };
+  function notify(text, undo, to){
+    text = String(text || "").trim(); if (!text) return;
+    to = to || targetOf(text);
+    let ref = "";
+    if (text === "Moved to Trash.") { const r = trashRows().sort((a, b) => b.at - a.at)[0]; if (r) { ref = r.id; text = "Moved to Trash: " + r.title; } }
+    const m = { id: uid(), t: Date.now(), text, to, ref };
+    if (!/^(Nothing|No |Clock out first)/.test(text)) { last = m.t; box.unshift(m); box = box.slice(0, 200); keepBox(); draw(); paint(); }
+    let host = d.getElementById("pjUndo");
+    if (!host) { host = d.createElement("div"); host.id = "pjUndo"; host.setAttribute("aria-live", "polite"); d.body.appendChild(host); }
+    const n = d.createElement("div"); n.className = "tr-toast"; n.dataset.d = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    n.innerHTML = "<span>" + esc(text) + '</span><button type="button" class="btn small" aria-label="Dismiss">\u00d7</button>';
+    n.onclick = e => { n.remove(); if (e.target.closest("button")) return; box = box.filter(y => y.id !== m.id); keepBox(); paint(); openTo(to, ref); };
+    host.appendChild(n); while (host.children.length > 3) host.firstChild.remove(); setTimeout(() => n.remove(), 7000);
+  }
+  const messages = () => !box.length ? "" : `<section id="pjInbox"><div class="pjm-head"><h2>Messages (${box.length})</h2><button type="button" class="btn small" data-readall>Mark all read</button></div>` +
+    box.map(m => `<div class="pjm"><div class="pjm-go" role="button" tabindex="0" data-open="${m.id}"><strong>${esc(m.text)}</strong><small>${new Date(m.t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></div><button type="button" class="btn small" data-read="${m.id}">Read</button></div>`).join("") + "</section>";
   function draw(){
     if (!pg) return; const keep = pg.scrollTop;
-    pg.innerHTML = `<div class="rp-title"><h1>Daily reports</h1><button type="button" class="rp-x" aria-label="Close">×</button></div>` + days().map(card).join("");
+    const rep = mode === "r";
+    pg.innerHTML = `<header class="pjhd"><h1>${rep ? "Daily report" : "Notifications"}</h1><button type="button" class="pjx rp-x" aria-label="Close" title="Close">\u00d7</button></header><div class="pjpg">` + (rep ? days().map(card).join("") : messages() || "<section><p>Nothing to do.</p></section>") + "</div>";
     pg.scrollTop = keep;
   }
-  const close = () => { if (!pg) return; days().forEach(x => { seen[x.date] = sig(x); }); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {} pg.remove(); sc.remove(); pg = sc = null; paint(); };
-  function open(){
-    if (pg) return close();
-    openDay = todayStr();
-    sc = d.createElement("div"); sc.id = "rpScrim"; sc.onclick = close;
-    pg = d.createElement("div"); pg.id = "rpPage"; pg.setAttribute("role", "dialog"); pg.setAttribute("aria-label", "Daily reports");
+  /* changes that have no message of their own: clock in, loan notes, home items */
+  let known = null, data = null;
+  function snap(){
+    const m = new Map();
+    store.shifts.forEach(s => m.set("s" + s.id, { sig: [s.date, s.start, s.end, s.note, s.rate].join("|"), name: "work entry", to: "log" }));
+    store.loans.folders.forEach(f => f.users.forEach(u => u.entries.forEach(e => m.set("l" + e.id, { sig: [e.amt, e.text, e.date].join("|"), name: "loan note for " + u.name, to: "home" }))));
+    (store.items || []).forEach(i => m.set("i" + i.id, { sig: [i.name, i.text, i.parent].join("|"), name: (i.kind || "item") + ": " + (i.name || "Untitled"), to: "home" }));
+    return m;
+  }
+  const pending = new Map();
+  function track(){
+    const now = snap();
+    if (data !== store || !known) { data = store; known = now; pending.clear(); return; }
+    now.forEach((v, k) => { const o = known.get(k); if (!o || o.sig !== v.sig) pending.set(k, { v, made: !o || (pending.get(k) || {}).made, at: Date.now() }); });
+    known = now;
+    const due = [...pending].filter(([, p]) => Date.now() - p.at > 1500);
+    if (!due.length) return;
+    due.forEach(([k]) => pending.delete(k));
+    if (due.some(([, p]) => Math.abs(p.at - last) < 2500)) return;   /* a message already said it */
+    if (due.length > 5) return notify(due.length + " items changed", null, "home");
+    due.forEach(([, p]) => notify((p.made ? "Added " : "Edited ") + p.v.name, null, p.v.to));
+  }
+  const close = () => { if (!pg) return; if (mode === "r") days().forEach(x => { seen[x.date] = sig(x); }); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {} pg.remove(); sc.remove(); pg = sc = null; paint(); };
+  function open(m){
+    if (pg) { const same = mode === m; close(); if (same) return; }
+    mode = m || "n";
+    openDay = todayStr(); d.getElementById("pjUndo")?.replaceChildren();
+    sc = d.createElement("div"); sc.id = "pjScrim"; sc.onclick = close;
+    pg = d.createElement("div"); pg.id = "pjBellPage"; pg.setAttribute("role", "dialog"); pg.setAttribute("aria-label", mode === "r" ? "Daily report" : "Notifications");
     pg.onclick = ev => {
       const q = a => ev.target.closest(a); let x;
       if (q(".rp-x")) return close();
+      if ((x = q("[data-open]"))) { const m = box.find(y => y.id === x.dataset.open); if (!m) return; box = box.filter(y => y !== m); keepBox(); paint(); return openTo(m.to, m.ref); }
+      if ((x = q("[data-read]"))) { box = box.filter(y => y.id !== x.dataset.read); keepBox(); paint(); return draw(); }
+      if (q("[data-readall]")) { box = []; keepBox(); paint(); return draw(); }
       if ((x = q("[data-go]"))) { const p = x.dataset.go; close(); return go(p); }
       if ((x = q("[data-day]"))) { openDay = openDay === x.dataset.day ? "" : x.dataset.day; draw(); }
     };
     d.body.append(sc, pg); draw();
   }
-  const btn = d.createElement("button"); btn.type = "button"; btn.id = "pjBell"; btn.className = "hb"; btn.title = "Daily reports"; btn.setAttribute("aria-label", "Daily reports");
-  btn.innerHTML = svg('<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4"/>', 2) + "<i></i>";
-  btn.onclick = e => { e.stopPropagation(); menuClose(); open(); };
-  const place = () => { const bar = d.getElementById("layoutbar"); if (bar && btn.parentNode !== bar) bar.insertBefore(btn, bar.querySelector(":scope > .themes")); };
-  const paint = () => { const n = String(days().filter(fresh).length || ""), i = btn.querySelector("i"); if (i.textContent !== n) i.textContent = n; };
+  const btn = d.createElement("button"); btn.type = "button"; btn.id = "pjBell"; btn.className = "hb"; btn.title = "Notifications"; btn.setAttribute("aria-label", "Notifications"); btn.setAttribute("data-bell", "");
+  btn.innerHTML = svg('<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>', 2) + "<i></i>";
+  btn.onclick = e => { e.stopPropagation(); menuClose(); open("n"); };
+  const rbtn = d.createElement("button"); rbtn.type = "button"; rbtn.id = "pjRep"; rbtn.className = "hb"; rbtn.title = "Daily report"; rbtn.setAttribute("aria-label", "Daily report");
+  rbtn.innerHTML = svg('<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4"/>', 2) + "<i></i>"; rbtn.onclick = e => { e.stopPropagation(); menuClose(); open("r"); };
+  const place = () => { const bar = d.getElementById("layoutbar"); if (bar && btn.parentNode !== bar) bar.insertBefore(btn, bar.querySelector(":scope > .themes")); if (bar && rbtn.parentNode !== bar) bar.insertBefore(rbtn, btn); };
+  const count = () => String(box.length || ""), rcount = () => String(days().filter(fresh).length || "");
+  const set = (list, n) => list.forEach(b => { const i = b && b.querySelector("i"); if (i && i.textContent !== n) i.textContent = n; });
+  const paint = () => { set([btn, ...d.querySelectorAll("#widget [data-bell]")], count()); set([rbtn, ...d.querySelectorAll("#widget [data-rep]")], rcount()); };
+  d.addEventListener("click", e => { if (e.target.closest && e.target.closest("#widget [data-bell], #widget [data-rep]")) { e.stopPropagation(); menuClose(); open(e.target.closest("[data-rep]") ? "r" : "n"); } }, true);
+  window.pjCount = count; window.pjRepCount = rcount; window.pjNotify = notify;
   d.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   const css = d.createElement("style");
   css.textContent = `html body #layoutbar #pjBell{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
 #pjBell svg{width:18px;height:18px}#pjBell i{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;border-radius:9px;background:#C73A3A;color:#fff;font:700 11px/17px sans-serif;font-style:normal}#pjBell i:empty{display:none}
-#rpScrim{position:fixed;inset:0;z-index:100001;background:transparent}
-#rpPage{position:fixed;top:0;bottom:0;right:0;width:min(420px,100%);z-index:100002;overflow:auto;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 14px 30px;background:var(--paper,var(--bg,#000));color:var(--ink)}
-.rp-title,.rp-h,.rp-line{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-title h1{font-size:1.35rem;margin:0}
-html body #rpPage .rp-x{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1.4rem;cursor:pointer}
-#rpPage section{margin-top:12px;padding:12px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card)}#rpPage section.new{border-left:4px solid #3DDC84}
-html body #rpPage .rp-top{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
-#rpPage small{display:block;color:var(--muted)}.rp-part{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rp-h{font-weight:800}
+html body:has(#widget:not([hidden])) #layoutbar #pjBell{display:none}
 html:not(#g):not(#h) body #layoutbar .brand{order:0!important}
 html:not(#g):not(#h) body #layoutbar #loadPill{order:0!important}
 html:not(#g):not(#h) body #layoutbar #clock{order:1!important}
 html:not(#g):not(#h) body #layoutbar #pomoWrap{order:2!important}
-html:not(#g):not(#h) body #layoutbar #pjBell{order:3!important}
+html:not(#g):not(#h) body #layoutbar #pjRep,html:not(#g):not(#h) body #layoutbar #pjBell{order:3!important}
 html:not(#g):not(#h) body #layoutbar .themes{order:4!important}
 html:not(#g):not(#h) body #layoutbar #pjFs{order:5!important}
-@media (min-width:601px){
-html body #rpPage{background:transparent}
-html body #rpPage section{background:#121212;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-html[data-theme=light] body #rpPage section{background:#fff;box-shadow:0 10px 30px rgba(39,50,74,.18)}
-html body #rpPage .rp-title h1{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 18px;font-size:1.25rem}
-}
-.rp-line{padding:7px 0;overflow-wrap:anywhere}.rp-line span{min-width:0}.rp-line b{white-space:nowrap}.rp-part .btn{margin-top:6px}`;
+#pjRep{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}#pjRep svg{width:18px;height:18px}#pjRep i{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;border-radius:9px;background:#C73A3A;color:#fff;font:700 11px/17px sans-serif;font-style:normal}#pjRep i:empty{display:none}
+.rp-h,.rp-line{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-h{font-weight:800}.rp-part{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.rp-line{padding:7px 0;overflow-wrap:anywhere}.rp-line span{min-width:0}.rp-line b{white-space:nowrap}.rp-part .btn{margin-top:6px}
+html body #pjBellPage .rp-top{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+#pjBellPage section.new{border-left:4px solid #3DDC84!important}.tr-row.pj-hit{outline:2px solid #3DDC84;border-radius:16px}
+`;
+  css.textContent += "\n" + ".wmin { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font: 600 .85rem var(--head); }\n.wmin.u-amber, .wmin.u-red { position: relative; }\n.wmin.u-amber::before, .wmin.u-red::before { content: \"\"; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: rgb(251, 191, 36); box-shadow: rgba(251, 191, 36, 0.6) 0px 0px 0px 0px; animation: 1.8s ease 0s infinite normal none running urgp; }\n.wmin.u-red::before { background: rgb(255, 92, 92); box-shadow: rgba(255, 92, 92, 0.6) 0px 0px 0px 0px; animation-name: urgr; }\n@media (max-width: 600px) {\n}\n.wmin .wnext { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.wics { display: flex; gap: 8px; align-items: center; }\nhtml:not(#g):not(#h) body .wic { position: relative; width: 38px; height: 38px; min-height: 0px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0px !important; }\n.wic svg { width: 18px; height: 18px; }\n.wic i { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; border-radius: 9px; background: rgb(199, 58, 58); color: rgb(255, 255, 255); font: 700 11px / 17px sans-serif; }\n.wic i:empty { display: none; }\n#pjBellPage { position: fixed; inset: 0px; z-index: 99990; overflow: auto; background: var(--bg,#000); color: var(--ink); padding: 78px 14px 40px; }\n#pjBellPage .pjpg { max-width: 720px; margin: 0px auto; }\n#pjBellPage section { padding: 18px 22px; margin-bottom: 18px; backdrop-filter: blur(16px) saturate(180%); border-radius: 28px !important; border: 1px solid var(--pg-edge,var(--line)) !important; background: var(--pg-bg,var(--card)) !important; box-shadow: var(--pg-sh,none) !important; }\n#pjBellPage h2 { font-size: 1.1rem; margin: 0px 0px 4px; }\n#pjBellPage p, #pjBellPage small { display: block; color: var(--muted); }\nhtml body #pjBellPage .pjx { position: fixed; top: 14px; right: 12px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--pg-edge,var(--line)); background: var(--card); color: var(--ink); font-size: 1.4rem; cursor: pointer; }\nhtml.ah-off body #pjBellPage .pjx { top: 76px; }\n@media (max-width: 600px) {\nhtml body #pjBellPage .pjx { top: 76px; }\n#pjBellPage { padding-top: 126px; }\n}\n#pjBellPage .pjn-item { border-left: 4px solid var(--n); padding-left: 12px; margin-top: 8px; }\n#pjBellPage .pjn-item.late small, #pjBellPage .pjn-item.today small, #pjBellPage .pjn-item.tom small { color: var(--n); }\n#pjBellPage .pjn-item.fresh small, #pjBellPage section .pjn-item[data-k] small { color: var(--n); }\nhtml body #pjBellPage .pjpg { max-width: 1100px; }\n#pjBellPage .pjn-item.soon small { color: var(--n); }\nhtml body .wmin { position: relative; justify-content: flex-start; min-height: 38px; }\nhtml body .wmin .wics { margin-left: auto; }\nhtml body .wmin .wnext { position: absolute; left: 170px; right: 170px; text-align: center; }\n@media (max-width: 700px) {\nhtml body .wmin .wnext { position: static; flex: 1 1 0%; }\n}\nhtml[data-theme=\"light\"] body :is(#pjBellPage, #pjStreakPage) { background: rgb(241, 243, 247); }\nhtml[data-theme=\"light\"] body #pjBellPage section { background: rgb(255, 255, 255) !important; border-color: rgb(213, 219, 230) !important; box-shadow: rgba(39, 50, 74, 0.08) 0px 6px 20px !important; }\n[data-theme=\"light\"] :is(#pjBellPage, #pjRemind) .a0, [data-theme=\"light\"] :is(#pjBellPage, #pjRemind) .soon { --n: #15803D !important; }\n[data-theme=\"light\"] #pjBellPage .a1 { --n: #0F766E; }\n[data-theme=\"light\"] #pjBellPage .a2, [data-theme=\"light\"] :is(#pjBellPage, #pjRemind) .tom, [data-theme=\"light\"] #pjRemind.tom { --n: #A16207 !important; }\n[data-theme=\"light\"] #pjBellPage .a3 { --n: #C2410C; }\n[data-theme=\"light\"] :is(#pjBellPage, #pjRemind) .a4, [data-theme=\"light\"] :is(#pjBellPage, #pjRemind) :is(.late, .today) { --n: #C81E1E !important; }\n[data-theme=\"light\"] #pjBellPage .a5 { --n: #7E22CE; }\nhtml body #pjBellPage .pjpg { max-width: 720px; }\n#pjBellPage summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; }\n#pjBellPage .nt-row { display: flex; align-items: center; gap: 8px; border-left: 4px solid var(--n); border-top: 1px solid var(--line); margin-top: 8px; padding: 8px 0px 8px 12px; }\nhtml:not(#g):not(#h) body #pjBellPage .nt-open { flex: 1 1 0%; min-width: 0px; text-align: left; border-radius: 0px; margin: 0px; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; background: none !important; border: 0px !important; box-shadow: none !important; backdrop-filter: none !important; padding: 4px 0px !important; }\n#pjBellPage .nt-row small { color: var(--n); }\n#pjBellPage .nt-row.off { opacity: 0.5; }\n#pjBellPage .nt-row .btn { flex: 0 0 auto; margin: 0px; }\nhtml body #pjBellPage .nt-all { margin-top: 12px; }\n#pjBellPage .nt-undo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 999px; }\n@media (max-width: 520px) {\n#pjBellPage .nt-row { flex-wrap: wrap; }\nhtml:not(#g):not(#h) body #pjBellPage .nt-open { flex-basis: 100%; }\n}\n#pjScrim { position: fixed; inset: 0px; z-index: 100001; background: rgba(0, 0, 0, 0.45); }\n@media (min-width: 601px) {\nhtml body #pjBellPage { left: auto; width: min(410px, 100vw); z-index: 100002; box-sizing: border-box; padding: 18px 14px 28px; border-left: 1px solid var(--line); box-shadow: rgba(0, 0, 0, 0.35) -18px 0px 48px; animation: 0.25s ease-out 0s 1 normal none running pjside; }\nhtml body #pjBellPage .pjx { top: 14px; right: 14px; width: 38px; height: 38px; }\nhtml body #pjBellPage h1 { font-size: 1.35rem; margin: 4px 0px 16px; }\nhtml body #pjBellPage section { margin-bottom: 12px; padding: 14px !important; border-radius: 22px !important; }\n#pjBellPage .nt-row { flex-wrap: wrap; }\nhtml:not(#g):not(#h) body #pjBellPage .nt-open { flex-basis: 100%; }\n}\n@media (prefers-reduced-motion: reduce) {\nhtml body #pjBellPage { animation: auto ease 0s 1 normal none running none; }\n}\n@media (min-width: 601px) {\nhtml body #pjBellPage, html[data-theme=\"light\"] body #pjBellPage { backdrop-filter: blur(22px) saturate(160%); background: none !important; border: 0px !important; box-shadow: none !important; }\n#pjScrim { background: rgba(0, 0, 0, 0.22); }\nhtml[data-theme=\"light\"] #pjScrim { background: rgba(39, 50, 74, 0.1); }\n}\n.pjm-head, .pjm { display: flex; gap: 10px; align-items: center; justify-content: space-between; }\n.pjm { border-top: 1px solid var(--line); padding: 10px 0px; }\n.pjm strong { display: block; font-size: 0.9rem; overflow-wrap: anywhere; }\n.pjm > div { min-width: 0px; }\nhtml body #pjUndo { top: 12px !important; bottom: auto !important; }\nbody:has(#pjRemind) #pjUndo { top: 92px !important; }\nhtml:not(#g):not(#h) body #pjUndo .tr-toast, html:not(#g):not(#h) body .pjtoast, html:not(#g):not(#h) body .pm-toast { min-height: 64px; align-items: center; gap: 12px; cursor: pointer; box-sizing: border-box !important; width: min(1008px, -20px + 100vw) !important; max-width: none !important; display: flex !important; padding: 12px 16px 12px 24px !important; border-radius: 999px !important; border: 1px solid var(--line) !important; background: rgb(18, 18, 18) !important; color: rgb(255, 255, 255) !important; font: 700 .9rem var(--head) !important; box-shadow: rgba(0, 0, 0, 0.45) 0px 10px 30px !important; }\nhtml[data-theme=\"light\"]:not(#g):not(#h) body #pjUndo .tr-toast, html[data-theme=\"light\"]:not(#g):not(#h) body .pjtoast, html[data-theme=\"light\"]:not(#g):not(#h) body .pm-toast { background: rgb(255, 255, 255) !important; color: rgb(20, 33, 61) !important; }\nhtml:not(#g):not(#h) body #pjUndo .tr-toast, html:not(#g):not(#h) body .pjtoast, html:not(#g):not(#h) body .pm-toast { grid-template-columns: 1fr minmax(0px, auto) 1fr; text-align: center; display: grid !important; }\n#pjUndo .tr-toast::before, .pjtoast::before, .pm-toast::before { content: \"\u25cf  \" attr(data-d); grid-column: 1; justify-self: start; white-space: nowrap; }\n#pjUndo .tr-toast > span, .pjtoast > span { grid-column: 2; min-width: 0px; overflow-wrap: anywhere; }\n#pjUndo .tr-toast > button, .pjtoast > button { grid-area: 1 / 3; justify-self: end; }\n@media (max-width: 600px) {\nhtml:not(#g):not(#h) body #pjUndo .tr-toast, html:not(#g):not(#h) body .pjtoast, html:not(#g):not(#h) body .pm-toast { grid-template-columns: 44px minmax(0px, 1fr) 64px; padding: 10px 12px 10px 18px !important; }\n#pjUndo .tr-toast::before, .pjtoast::before, .pm-toast::before { content: \"\u25cf\"; }\n}\nbody:has(#pjUndo .tr-toast) .pjtoast, body:has(#pjUndo .tr-toast) .pm-toast { top: 84px !important; }\n.pjm > div:first-child { flex: 1 1 0%; }\n.pjm-go { cursor: pointer; }\n@media (max-width: 600px) {\nhtml body #pjBellPage .pjx { top: 118px; }\n}\n@media (min-width: 601px) {\nhtml body #pjScrim { background: none !important; }\nhtml body #pjBellPage, html[data-theme=\"light\"] body #pjBellPage { backdrop-filter: none !important; mask: none !important; }\nhtml body #pjBellPage::before, html body #pjBellPage::after { display: none !important; }\nhtml body #pjBellPage section { background: rgb(18, 18, 18) !important; box-shadow: rgba(0, 0, 0, 0.5) 0px 10px 30px !important; }\nhtml[data-theme=\"light\"] body #pjBellPage section { background: rgb(255, 255, 255) !important; box-shadow: rgba(39, 50, 74, 0.18) 0px 10px 30px !important; }\nhtml body #pjBellPage h1 { display: inline-block; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 18px; font-size: 1.25rem; }\n}\n#pjUndo { position: fixed; left: 0px; right: 0px; bottom: 96px; z-index: 100001; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0px 12px; pointer-events: none; }\n.tr-toast { pointer-events: auto; display: flex; gap: 12px; align-items: center; padding: 10px 14px 10px 20px; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: rgba(0, 0, 0, 0.35) 0px 10px 30px; font: 600 .9rem var(--head); max-width: calc(-32px + 100vw); width: max-content; box-sizing: border-box; }\n.tr-toast span { min-width: 0px; }\n@media (max-width: 600px) {\nhtml body .wmin { flex-wrap: nowrap; gap: 10px; }\nhtml body .wmin > span { min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\nhtml:not(#g) body .wstrip#widget { padding: 10px 12px; border-radius: 28px; }\n#pjUndo { bottom: 92px; }\n}\nhtml body #pjBellPage { padding-top: 0px !important; }\nhtml body #pjBellPage .pjhd { position: sticky; top: 0px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(env(safe-area-inset-top,0px) + 14px) 0 10px; max-width: 760px; margin: 0px auto; background: var(--bg,#000); }\nhtml body #pjBellPage .pjhd h1 { margin: 0px; }\nhtml body #pjBellPage .pjhd .pjx { flex: 0 0 auto; position: static !important; }\nhtml.ah-off body #pjBellPage .pjhd { padding-top: 76px; }\n@media (max-width: 600px) {\nhtml body #pjBellPage .pjhd { padding-top: 76px; }\n}\nhtml:not(#g):not(#h) body #pjBellPage .pjhd { background: none !important; }\nhtml:not(#g):not(#h):not(#i) body #pjBellPage .pjhd h1, html:not(#g):not(#h):not(#i) body :is(#pjBellPage, #pjStreakPage) .pjx { box-sizing: border-box; margin: 0px; backdrop-filter: blur(16px) saturate(1.8); height: 44px !important; border: 1px solid var(--g-edge,var(--line)) !important; background: linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base,var(--bg)) !important; box-shadow: var(--g-shadow),var(--g-hi) !important; }\nhtml:not(#g):not(#h):not(#i) body #pjBellPage .pjhd h1 { align-items: center; display: inline-flex !important; padding: 0px 18px !important; border-radius: 999px !important; font-size: 1.05rem !important; }\nhtml:not(#g):not(#h):not(#i) body :is(#pjBellPage, #pjStreakPage) .pjx { width: 44px !important; border-radius: 50% !important; }\n@media (max-width: 600px) {\nhtml:not(#g):not(#h) body #pjBellPage .pjhd { padding-top: 112px !important; }\n}";
   d.head.appendChild(css);
   new MutationObserver(place).observe(d.body, { childList: true, subtree: true });
-  place(); paint();
-  setInterval(() => { paint(); }, 5000);
+  place(); paint(); renderWidget();
+  setTimeout(() => { track(); setInterval(track, 700); }, 2500);
+  setInterval(() => { paint(); renderWidget(); }, 5000);
 })();
 </script>
 </body></html>
