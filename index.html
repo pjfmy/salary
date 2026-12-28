@@ -2654,7 +2654,7 @@ const blank = () => ({ app: "salary", did: uid(), rate: 10, shifts: [], trash: [
 const num = (v, d) => Number.isFinite(+v) && v !== null && v !== "" ? +v : d;
 function cleanShift(s){
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !Number.isFinite(s.start)) return null;
-  return { id: /^\w+$/.test(s.id) ? s.id : uid(), date: s.date, start: s.start, end: Number.isFinite(s.end) ? s.end : null, breakMs: Math.max(0, num(s.breakMs, 0)), breakAt: Number.isFinite(s.breakAt) ? s.breakAt : null, rate: Math.max(0, num(s.rate, 10)), note: String(s.note || ""), at: num(s.at, 0), mod: num(s.mod, 0) };
+  return { id: /^\w+$/.test(s.id) ? s.id : uid(), date: s.date, start: s.start, end: Number.isFinite(s.end) ? s.end : null, breakMs: Math.max(0, num(s.breakMs, 0)), breakAt: Number.isFinite(s.breakAt) ? s.breakAt : null, rate: Math.max(0, num(s.rate, 10)), note: String(s.note || ""), at: num(s.at, 0), mod: num(s.mod, 0), ...(Array.isArray(s.brk) ? { brk: s.brk.filter(b => Array.isArray(b) && Number.isFinite(b[0]) && Number.isFinite(b[1])) } : {}) };
 }
 const PAGE_IDS = ["home", "calendar", "log", "saving"];
 const CATS = { food: ["Food", "#F08C00"], transport: ["Transport", "#4C8DFF"], bills: ["Bills", "#9B6BFF"], other: ["Other", "#9AA3B5"] };
@@ -2667,7 +2667,7 @@ const ITEM_KINDS = ["folder", "note", "loans"];
 const cleanLook = x => ({ desc: String(x.desc || "").slice(0, 120), color: /^#[0-9a-f]{6}$/i.test(x.color || "") ? x.color : "", img: typeof x.img === "string" && /^data:image\/[\w+.-]+;base64,[A-Za-z0-9+\/=]+$/.test(x.img) ? x.img : "", pin: !!x.pin });
 function cleanItem(i){
   if (!i || !ITEM_KINDS.includes(i.kind)) return null;
-  return { id: /^\w+$/.test(i.id) ? i.id : uid(), kind: i.kind, name: String(i.name || "").slice(0, 120), parent: /^\w+$/.test(i.parent || "") ? i.parent : null, text: String(i.text || "").slice(0, 200000), ...(i.html ? { html: String(i.html) } : {}), created: num(i.created, 0), mod: num(i.mod, 0), ...cleanLook(i) };
+  return { id: /^\w+$/.test(i.id) ? i.id : uid(), kind: i.kind, name: String(i.name || "").slice(0, 120), parent: /^\w+$/.test(i.parent || "") ? i.parent : null, text: String(i.text || "").slice(0, 200000), ...(i.html ? { html: String(i.html) } : {}), ...(/^\w+$/.test(i.lf || "") ? { lf: i.lf } : {}), created: num(i.created, 0), mod: num(i.mod, 0), ...cleanLook(i) };
 }
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 /* Trash: work entries stay in store.trash and money records keep their "at" date; everything else that is deleted
@@ -2826,13 +2826,13 @@ function clockIn(){
 function clockOut(){
   const s = openShift(); if (!s) return;
   if (!confirm("Clock out now?\n\nWorked " + dur(paidMs(s)) + " = " + rm(pay(s)))) return;
-  const n = Date.now(); if (s.breakAt) { s.breakMs += n - s.breakAt; s.breakAt = null; }
+  const n = Date.now(); if (s.breakAt) { s.breakMs += n - s.breakAt; (s.brk = s.brk || []).push([s.breakAt, n]); s.breakAt = null; }
   s.end = n; s.mod = n; persist(); render(); toast("Clocked out. " + rm(pay(s)) + " earned.");
 }
 function toggleBreak(){
   const s = openShift(); if (!s) return;
   s.mod = Date.now();
-  if (s.breakAt) { s.breakMs += Date.now() - s.breakAt; s.breakAt = null; } else s.breakAt = Date.now();
+  if (s.breakAt) { s.breakMs += Date.now() - s.breakAt; (s.brk = s.brk || []).push([s.breakAt, Date.now()]); s.breakAt = null; } else s.breakAt = Date.now();
   persist(); render();
 }
 const headClock = () => { openShift() ? clockOut() : clockIn(); };
@@ -3162,9 +3162,14 @@ function hRefresh(){
   if (!body) body = `<p class="hm-empty">${q ? "No results" : "Nothing here yet. Tap <b>Add</b> to create a folder, add a note or add Loans."}</p>`;
   box.innerHTML = hBar(hFolder) + (q ? '<p class="hm-note">Searching everywhere</p>' : "") + body;
 }
+function lNoteBar(n){
+  const l = hById(n.parent); if (!l || l.kind !== "loans") return "";
+  const f = n.lf && lFol(n.lf), back = `lBack('${l.id}','${f ? f.id : ""}')`;
+  return crumbBar([["Home", "hGoF(null)"], [l.name, `lBack('${l.id}','')`], ...(f ? [[f.name, back]] : []), [n.name, ""]], back);
+}
 function renderNote(v){
   const n = hById(noteId); if (!n || n.kind !== "note") { homeView = "root"; return renderHomeRoot(v); }
-  v.innerHTML = `${phoneNote()}<div class="hm">${hBar(n.parent, n.name)}</div><div class="card nwrap"><input id="nTitle" class="ntitle" value="${esc(n.name)}" placeholder="Title" aria-label="Title" oninput="noteSave()"><textarea id="nBody" class="nbody" placeholder="Write here\u2026" aria-label="Note" oninput="noteSave()">${esc(n.text)}</textarea><p class="muted" id="nInfo" style="margin:8px 0 0">${words(n.text)} words</p></div>`;
+  v.innerHTML = `${phoneNote()}<div class="hm">${lNoteBar(n) || hBar(n.parent, n.name)}</div><div class="card nwrap"><input id="nTitle" class="ntitle" value="${esc(n.name)}" placeholder="Title" aria-label="Title" oninput="noteSave()"><textarea id="nBody" class="nbody" placeholder="Write here\u2026" aria-label="Note" oninput="noteSave()">${esc(n.text)}</textarea><p class="muted" id="nInfo" style="margin:8px 0 0">${words(n.text)} words</p></div>`;
 }
 function noteSave(){
   const n = hById(noteId); if (!n) return;
@@ -3185,7 +3190,18 @@ function lMut(fn, msg){
 }
 function lGo(f, u){ loanF = f; loanU = u; lDraft = null; lQ = ""; render(); window.scrollTo(0, 0); }
 const crumbBar = (crumbs, back) => `<div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="${back}">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path" role="navigation" aria-label="Path">${crumbs.map((c, i) => (i ? "<span>\u203A</span>" : "") + `<button type="button" class="${i === crumbs.length - 1 ? "cur" : ""}"${i === crumbs.length - 1 ? "" : ` onclick="${c[1]}"`}>${esc(c[0])}</button>`).join("")}</div><span class="hm-sp"></span></div>`;
-function lAddMenu(e){ menu(e, loanF ? [["New person", () => hLookDlg("u")]] : [["New folder", () => hLookDlg("f")]]); }
+function lNewNote(){
+  const n = Date.now(), it = { id: uid(), kind: "note", name: "Untitled note", parent: noteId, lf: loanF, text: "", created: n, mod: n, ...cleanLook({}) };
+  store.items.push(it); persist(); hOpen(it.id);
+}
+function lBack(id, fid){ noteId = id; homeView = "loans"; lGo(fid && lFol(fid) ? fid : null, null); }
+function lOpenPerson(uidv){
+  const f = store.loans.folders.find(x => x.users.some(u => u.id === uidv)), it = store.items.find(i => i.kind === "loans");
+  if (!f) return toast("That person is no longer in Loans.");
+  if (!it) { go("home"); return hNew("loans"); }
+  go("home"); noteId = it.id; homeView = "loans"; lGo(f.id, uidv);
+}
+function lAddMenu(e){ menu(e, loanF ? [["New person", () => hLookDlg("u")], "-", ["New note", lNewNote]] : [["New folder", () => hLookDlg("f")], "-", ["New note", lNewNote]]); }
 function lRename(k, id){ const o = hTarget(k, id); const n = prompt("Name", o.name); if (n === null || !n.trim()) return; lMut(() => { o.name = n.trim().slice(0, 120); o.mod = Date.now(); }); }
 function lDel(k, id){
   const o = hTarget(k, id); if (!o) return; let bid;
@@ -3215,6 +3231,9 @@ function lRefresh(){
   const pRow = ([x, u]) => hRowCard(u.id, u.color || hHue(u.id), H_IC.n, hStar(u) + esc(u.name), notes(u) + (u.desc ? " · " + esc(u.desc) : ""), `lGo('${x.id}','${u.id}')`, dots(u), "", `<b>${money(lBal(u))}</b>`);
   const tot = f ? lFb(f) : lTot(), any = f ? f.users.length : store.loans.folders.length, old = !f && !any && lOld();
   let body = hSec("Folders", fol.length, list, fol.map(list ? fRow : fCard).join("")) + hSec("People", ppl.length, list, ppl.map(list ? pRow : pCard).join(""));
+  const nts = hSort(store.items.filter(i => i.kind === "note" && i.parent === noteId && (q ? has(i) || (i.text || "").toLowerCase().includes(q) : ((i.lf && lFol(i.lf)) ? i.lf : null) === (f ? f.id : null))));
+  const nd = x => `<button type="button" class="hm-dots" aria-label="More" onclick="hDots(event,'${x.id}')">⋮</button>`;
+  body += hSec("Notes", nts.length, list, nts.map(x => list ? hRowCard(x.id, x.color || hHue(x.id), H_IC.n, hStar(x) + esc(x.name), words(x.text) + " words", `hOpen('${x.id}')`, nd(x)) : hCCard(x, `hOpen('${x.id}')`, nd(x), "Created " + hAgo(x.created), `<span>${words(x.text)} words</span>`)).join(""));
   if (!body) body = `<p class="hm-empty">${q ? "No results" : "Nothing here yet. Tap <b>Add</b> to " + (f ? "add a person." : "create a folder.")}</p>`;
   box.innerHTML = $("lbar").innerHTML + (q ? '<p class="hm-note">Searching</p>' : "")
     + (any && !q ? `<div class="card stconn" style="margin-top:16px"><p class="slbl">${f ? "Folder total" : "Total of everything"}</p><div class="sbig${tot < 0 ? " neg" : ""}" style="margin-bottom:0">${lAmt(tot)}</div></div>` : "")
@@ -3399,9 +3418,9 @@ function renderCalendar(){
       <div class="c2h"><div><h2>${MONTHS[calM]} ${calY}</h2><small>${days(list)} days · ${dur(m.ms)} · ${rm(m.rm)}</small><small class="cloans">Loans this month: <span class="lpos">+ ${rm(lm.pos)}</span> · <span class="lneg">\u2212 ${rm(lm.neg)}</span> · so far <b class="${lCls(lt)}">${lSigned(lt)}</b></small></div>
         <div class="c2n"><button class="btn small" onclick="calToday()">Today</button><button class="btn small" onclick="calNav(-1)" aria-label="Previous month">&lsaquo;</button><button class="btn small" onclick="calNav(1)" aria-label="Next month">&rsaquo;</button></div></div>
       <div class="c2g sal">${cells}</div></div>
-    <aside class="cal2-side"><div class="c2up"><div class="row"><h3>${fmtDay(calSel)}</h3><span class="c2cnt">${rm(total(sel).rm)}</span></div>
+    <aside class="cal2-side"><div class="card big" id="evup"><div class="row"><h3>${fmtDay(calSel)}</h3><span class="c2cnt">${rm(total(sel).rm)}</span></div>
       <div class="c2list">${sel.length ? sel.map(s => shiftRow(s, "editShift('" + s.id + "')", true)).join("") : `<p class="muted">No work on this day.</p>`}</div>
-      <div class="row" style="margin-top:18px"><h3>Loans</h3><span class="c2cnt">${lsel.list.length ? lSigned(Math.round((lsel.pos - lsel.neg) * 100) / 100) : "RM 0.00"}</span></div>
+      </div><div class="card big" id="evform"><div class="row"><h3>Loans</h3><span class="c2cnt">${lsel.list.length ? lSigned(Math.round((lsel.pos - lsel.neg) * 100) / 100) : "RM 0.00"}</span></div>
       <div class="c2list">${lsel.list.length ? lsel.list.map(loanRow).join("") : `<p class="muted">No loan notes on this day.</p>`}</div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn alt" onclick="addOn('${calSel}')">Add entry</button></div></div></aside></div>`;
 }
@@ -3452,6 +3471,7 @@ function saveEntry(){
   const breakAt = end === null && keepBr ? old.breakAt : null;
   if ((end || Date.now()) - start < br * 60000) return err("The break is longer than the shift.");
   const s = { id: old ? old.id : uid(), date, start, end, breakMs, breakAt, rate, note: f("f_note").trim(), at: 0, mod: Date.now() };
+  if (old && old.brk) s.brk = old.brk;
   const clash = store.shifts.find(x => x.id !== s.id && start < (x.end || Date.now()) && (end || Date.now()) > x.start);
   if (clash && !confirm("This overlaps another entry on " + fmtDay(clash.date) + ", so those hours would be paid twice. Save anyway?")) return;
   if (old) Object.assign(old, s); else store.shifts.push(s);
@@ -4238,16 +4258,27 @@ function qnClean(h){
   const fresh = x => has(x) && x.date >= week() && seen[x.date] !== sig(x);
   const sums = x => ({ t: total(x.work), inn: sumOf(x.inn), out: sumOf(x.out), loan: c(x.loan.reduce((a, y) => a + y.e.amt, 0)) });
   const line = (name, sub, val, cls) => `<div class="rp-line"><span>${esc(name)}<small>${esc(sub)}</small></span><b class="${cls || ""}">${val}</b></div>`;
-  const part = (h, sum, rows, page) => `<div class="rp-part"><div class="rp-h"><span>${h}</span><span>${sum}</span></div>${rows.join("") || "<small>Nothing this day</small>"}${rows.length && page ? `<button type="button" class="btn small alt" data-go="${page}">Open</button>` : ""}</div>`;
+  const part = (h, sum, rows, page) => `<div class="rp-part"><div class="rp-h"><span>${h}</span><span>${rows.length === 1 ? "" : sum}</span></div>${rows.join("") || "<small>Nothing this day</small>"}${rows.length && page ? `<button type="button" class="btn small alt" data-go="${page}">Open</button>` : ""}</div>`;
+  function brText(w){
+    const list = (w.brk || []).slice(); if (w.breakAt) list.push([w.breakAt, w.end]);
+    const sum = list.reduce((a, b) => a + (b[1] || Date.now()) - b[0], 0), all = breakOf(w);
+    if (!all && !list.length) return "No break";
+    /* times are only shown when they still match the saved break length */
+    return list.length && Math.abs(sum - all) < 60000 ? "Break " + list.map(b => t12(b[0]) + " to " + (b[1] ? t12(b[1]) : "now")).join(", ") + " \u00b7 " + dur(all) : "Break " + dur(all);
+  }
+  function work(list, t){
+    const rows = list.map(w => line(t12(w.start) + " to " + (w.end ? t12(w.end) : "now") + " \u00b7 " + dur(paidMs(w)), [brText(w), w.note].filter(Boolean).join(", "), rm(pay(w))));
+    return `<div class="rp-part"><div class="rp-h"><span>At work</span><span>${list.length === 1 ? "" : rm(t.rm)}</span></div>${rows.join("") || "<small>Nothing this day</small>"}${rows.length ? '<button type="button" class="btn small alt" data-go="log">Open</button>' : ""}</div>`;
+  }
   function card(x){
     const s = sums(x), open = x.date === openDay;
     const name = x.date === todayStr() ? "Today" : x.date === ymd(new Date(Date.now() - 864e5)) ? "Yesterday" : fmtDay(x.date);
     const short = [s.t.ms ? "Worked " + dur(s.t.ms) + ", earned " + rm(s.t.rm) : "", s.inn ? "Money in " + rm(s.inn) : "", s.out ? "Used " + rm(s.out) : "", x.loan.length ? "Loans " + lSigned(s.loan) : ""].filter(Boolean).join(" · ") || "No records yet";
     const body = !open ? "" :
-      part("At work", (s.t.ms ? dur(s.t.ms) : "0h") + " \u00b7 " + rm(s.t.rm), x.work.map(w => line(t12(w.start) + " to " + (w.end ? t12(w.end) : "now"), dur(paidMs(w)) + (w.note ? ", " + w.note : ""), rm(pay(w)))), "log") +
+      work(x.work, s.t) +
       (x.inn.length ? part("Money received", rm(s.inn), x.inn.map(m => line(m.note || "Money in", "", rm(m.amount), "lpos"))) : "") +
       part("Salary used", rm(s.out), x.out.map(m => line(m.note || CATS[m.cat][0], CATS[m.cat][0], rm(m.amount), "lneg"))) +
-      part("Loans", lSigned(s.loan) || rm(0), x.loan.map(y => line(y.u.name, [y.f.name, y.e.text].filter(Boolean).join(", "), lSigned(y.e.amt), lCls(y.e.amt))));
+      part("Loans", lSigned(s.loan) || rm(0), x.loan.map(y => `<button type="button" class="rp-go" data-person="${y.u.id}" aria-label="Open ${esc(y.u.name)}">${line(y.u.name + " \u203a", [y.f.name, y.e.text].filter(Boolean).join(", "), lSigned(y.e.amt), lCls(y.e.amt))}</button>`));
     return `<section class="${fresh(x) ? "new" : ""}"><button type="button" class="rp-top" data-day="${x.date}" aria-expanded="${open}"><strong>${name}</strong><small>${short}</small></button>${body}</section>`;
   }
   /* messages are kept until you mark them read */
@@ -4258,15 +4289,16 @@ function qnClean(h){
   const targetOf = t => /trash/i.test(t) ? "trash" : /file|download|data|duplicat/i.test(t) ? "saving" : /salary|spending/i.test(t) ? "used" : /entr|clock|work|import/i.test(t) ? "log" : "home";
   const openTo = (to, ref) => {
     close();
+    if (to === "loan") return lOpenPerson(ref);
     if (to === "used") return openFolderView("used");
     if (to !== "trash") return go(to);
     openTrash();
     if (ref) setTimeout(() => { const r = d.querySelector('.tr-row[data-id="' + ref + '"]'); if (r) { r.classList.add("pj-hit"); r.scrollIntoView({ block: "center" }); } }, 300);
   };
-  function notify(text, undo, to){
+  function notify(text, undo, to, pref){
     text = String(text || "").trim(); if (!text) return;
     to = to || targetOf(text);
-    let ref = "";
+    let ref = pref || "";
     if (text === "Moved to Trash.") { const r = trashRows().sort((a, b) => b.at - a.at)[0]; if (r) { ref = r.id; text = "Moved to Trash: " + r.title; } }
     const m = { id: uid(), t: Date.now(), text, to, ref };
     if (!/^(Nothing|No |Clock out first)/.test(text)) { last = m.t; box.unshift(m); box = box.slice(0, 200); keepBox(); draw(); paint(); }
@@ -4290,7 +4322,7 @@ function qnClean(h){
   function snap(){
     const m = new Map();
     store.shifts.forEach(s => m.set("s" + s.id, { sig: [s.date, s.start, s.end, s.note, s.rate].join("|"), name: "work entry", to: "log" }));
-    store.loans.folders.forEach(f => f.users.forEach(u => u.entries.forEach(e => m.set("l" + e.id, { sig: [e.amt, e.text, e.date].join("|"), name: "loan note for " + u.name, to: "home" }))));
+    store.loans.folders.forEach(f => f.users.forEach(u => u.entries.forEach(e => m.set("l" + e.id, { sig: [e.amt, e.text, e.date].join("|"), name: "loan note for " + u.name, to: "loan", ref: u.id }))));
     (store.items || []).forEach(i => m.set("i" + i.id, { sig: [i.name, i.text, i.parent].join("|"), name: (i.kind || "item") + ": " + (i.name || "Untitled"), to: "home" }));
     return m;
   }
@@ -4305,7 +4337,7 @@ function qnClean(h){
     due.forEach(([k]) => pending.delete(k));
     if (due.some(([, p]) => Math.abs(p.at - last) < 2500)) return;   /* a message already said it */
     if (due.length > 5) return notify(due.length + " items changed", null, "home");
-    due.forEach(([, p]) => notify((p.made ? "Added " : "Edited ") + p.v.name, null, p.v.to));
+    due.forEach(([, p]) => notify((p.made ? "Added " : "Edited ") + p.v.name, null, p.v.to, p.v.ref));
   }
   const close = () => { if (!pg) return; if (mode === "r") days().forEach(x => { seen[x.date] = sig(x); }); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {} pg.remove(); sc.remove(); pg = sc = null; paint(); };
   function open(m){
@@ -4320,6 +4352,7 @@ function qnClean(h){
       if ((x = q("[data-open]"))) { const m = box.find(y => y.id === x.dataset.open); if (!m) return; box = box.filter(y => y !== m); keepBox(); paint(); return openTo(m.to, m.ref); }
       if ((x = q("[data-read]"))) { box = box.filter(y => y.id !== x.dataset.read); keepBox(); paint(); return draw(); }
       if (q("[data-readall]")) { box = []; keepBox(); paint(); return draw(); }
+      if ((x = q("[data-person]"))) { const id = x.dataset.person; close(); return lOpenPerson(id); }
       if ((x = q("[data-go]"))) { const p = x.dataset.go; close(); return go(p); }
       if ((x = q("[data-day]"))) { openDay = openDay === x.dataset.day ? "" : x.dataset.day; draw(); }
     };
@@ -4330,7 +4363,7 @@ function qnClean(h){
   btn.onclick = e => { e.stopPropagation(); menuClose(); open("n"); };
   const rbtn = d.createElement("button"); rbtn.type = "button"; rbtn.id = "pjRep"; rbtn.className = "hb"; rbtn.title = "Daily report"; rbtn.setAttribute("aria-label", "Daily report");
   rbtn.innerHTML = svg('<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.5 17v-3M12.5 17v-6M15.5 17v-4"/>', 2) + "<i></i>"; rbtn.onclick = e => { e.stopPropagation(); menuClose(); open("r"); };
-  const place = () => { const bar = d.getElementById("layoutbar"); if (bar && btn.parentNode !== bar) bar.insertBefore(btn, bar.querySelector(":scope > .themes")); if (bar && rbtn.parentNode !== bar) bar.insertBefore(rbtn, btn); };
+  const place = () => { const bar = d.getElementById("layoutbar"); if (bar && rbtn.parentNode !== bar) bar.insertBefore(rbtn, bar.querySelector(":scope > .themes")); };
   const count = () => String(box.length || ""), rcount = () => String(days().filter(fresh).length || "");
   const set = (list, n) => list.forEach(b => { const i = b && b.querySelector("i"); if (i && i.textContent !== n) i.textContent = n; });
   const paint = () => { set([btn, ...d.querySelectorAll("#widget [data-bell]")], count()); set([rbtn, ...d.querySelectorAll("#widget [data-rep]")], rcount()); };
@@ -4366,4 +4399,5 @@ html body #pjBellPage .rp-top{display:block;width:100%;text-align:left;backgroun
   setInterval(() => { paint(); renderWidget(); }, 5000);
 })();
 </script>
+<style id="pjCalSame">html:not(#g):not(#h) body .cal2-main,html:not(#g):not(#h) body .c2up,html:not(#g):not(#h) body #evform{box-sizing:border-box;padding:22px!important;border-radius:28px!important;border:1px solid var(--pg-edge,var(--line))!important;background:var(--pg-bg,var(--card))!important;box-shadow:var(--pg-sh,none)!important;-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)}html body .cal2-side .c2up{margin-bottom:18px}html:not(#g):not(#h) body .cal2-main .c2g{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}html:not(#g):not(#h) body .cal2-side,html:not(#g):not(#h) body #evform{min-width:0;max-width:100%}html:not(#g):not(#h) body #evform .two2{display:flex!important;flex-direction:column}@media (min-width:901px){html:not(#g):not(#h) body .cal2{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)!important;gap:24px!important;align-items:stretch!important}html:not(#g):not(#h) body .cal2-main{display:flex;flex-direction:column}html:not(#g):not(#h) body .cal2-main .c2g{flex:1;grid-template-rows:auto;grid-auto-rows:1fr}html:not(#g):not(#h) body .cal2-side{display:flex;flex-direction:column;gap:16px;align-self:stretch}html:not(#g):not(#h) body .cal2-side #evup{flex:1 1 0;min-height:230px}html:not(#g):not(#h) body .cal2-side #evform{flex:0 0 auto;margin:0!important;width:100%;box-sizing:border-box;padding:18px 22px!important}}html:not(#g):not(#h) body .cal2-side{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}html:not(#g) body .c2h small{display:block;line-height:1.35}html body #evup .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 6px;min-height:0}html body #evup h2{margin:0}html body #evup .hnote{margin:0}@media (max-width:900px){html:not(#g):not(#h) body .cal2-side #evup{margin-bottom:16px!important}html:not(#g):not(#h) body #evup .c2list{flex:none;max-height:340px}}html:not(#g):not(#h) body .cal2-side #evform{margin-top:0!important}html[data-pg="calendar"] body main:not(.splitmain){max-width:1220px!important}@media (min-width:1100px){html:not(#g):not(#h) body .cal2{height:calc(100vh - 220px);min-height:640px;max-height:720px}html:not(#g):not(#h) body .cal2-main{min-height:0}html:not(#g):not(#h) body .cal2-main .c2d{min-height:0;overflow:hidden}html:not(#g):not(#h) body .cal2-side{min-height:0}html:not(#g):not(#h) body .cal2-side #evup{min-height:160px}html:not(#g):not(#h) body .cal2-side #evform{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px 14px!important;align-content:start}html:not(#g):not(#h) body #evform>*{grid-column:1/-1!important;order:4;margin:0!important}html:not(#g):not(#h) body #evform>h2{order:0}html:not(#g):not(#h) body #evform>.field:has(#ev_title){grid-column:1!important;order:1}html:not(#g):not(#h) body #evform>.field:has(#ev_date){grid-column:2!important;order:2}html:not(#g):not(#h) body #evform>.field:has(#ev_type){order:3}}@media (min-width:1100px){html:not(#g):not(#h) body .cal2-side #evform{padding:14px 18px!important;gap:6px 12px!important}html:not(#g):not(#h) body #evform h2{font-size:1.05rem!important}html:not(#g):not(#h) body #evform label{margin-bottom:3px;font-size:.8rem}html:not(#g):not(#h) body #evform .evtypes{flex-wrap:nowrap;gap:5px}html:not(#g):not(#h) body #evform .evtypes button{flex:1 1 auto;justify-content:center;gap:5px;padding:0 6px!important;min-height:32px;height:32px;font-size:.78rem}html:not(#g):not(#h) body #evform .field input,html:not(#g):not(#h) body #evform .field input[type=date]{height:36px;min-height:0}html:not(#g):not(#h) body #evform .two2 select{height:32px}html:not(#g):not(#h) body #evform textarea{height:40px;min-height:40px}html:not(#g):not(#h) body #evform .btn{min-height:34px;height:34px;padding:0 20px}html:not(#g):not(#h) body .cal2-side #evup{min-height:190px;padding:14px 18px!important}html:not(#g):not(#h) body #evup h2{font-size:1.05rem!important}html:not(#g):not(#h) body #evup .evact{margin-top:4px}html:not(#g):not(#h) body #evup .evact .btn{min-height:28px;height:28px;padding:0 12px;font-size:.78rem}}html body #evup .c2list{overflow-y:auto}html body #evform .row{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-go{width:100%;background:none;border:0;padding:7px 0;color:inherit;font:inherit;text-align:left;cursor:pointer}</style>
 </body></html>
