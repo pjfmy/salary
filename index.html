@@ -3420,10 +3420,20 @@ function renderCalendar(){
       <div class="c2g sal">${cells}</div></div>
     <aside class="cal2-side"><div class="card big" id="evup"><div class="row"><h3>${fmtDay(calSel)}</h3><span class="c2cnt">${rm(total(sel).rm)}</span></div>
       <div class="c2list">${sel.length ? sel.map(s => shiftRow(s, "editShift('" + s.id + "')", true)).join("") : `<p class="muted">No work on this day.</p>`}</div>
-      </div><div class="card big" id="evform"><div class="row"><h3>Loans</h3><span class="c2cnt">${lsel.list.length ? lSigned(Math.round((lsel.pos - lsel.neg) * 100) / 100) : "RM 0.00"}</span></div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn alt" onclick="addOn('${calSel}')">Add entry</button></div></div><div class="card big" id="evform"><div class="row"><h3>Loans</h3><span class="c2cnt">${lsel.list.length ? lSigned(Math.round((lsel.pos - lsel.neg) * 100) / 100) : "RM 0.00"}</span></div>
       <div class="c2list">${lsel.list.length ? lsel.list.map(loanRow).join("") : `<p class="muted">No loan notes on this day.</p>`}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn alt" onclick="addOn('${calSel}')">Add entry</button></div></div></aside></div>`;
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn alt" onclick="calLoanMenu(event)">Add loan</button></div></div></aside></div>`;
 }
+
+/* "Add loan" on the calendar: pick a person, their note form opens with that day filled in */
+function calLoanMenu(e){
+  const day = calSel, open = id => { go("home"); hNew("loans"); if (!id) return; lOpenPerson(id); lDraft = Object.assign(lBlank(), { date: day }); render(); scrollLoan(); };
+  const people = store.loans.folders.flatMap(f => hSort(f.users).map(u => [`${esc(u.name)} <small style="opacity:.6">${esc(f.name)}</small>`, () => open(u.id)]));
+  menu(e, [...people, ...(people.length ? ["-"] : []), ["Manage in Loans", () => open()]]);
+  const m = $("hmenu"); m.style.maxHeight = "60vh"; m.style.overflowY = "auto";
+  const r = m.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(parseFloat(m.style.top), innerHeight - r.height - 8)) + "px";
+}
+const scrollLoan = () => { const f = $("lform"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); };
 
 /* ===== Log ===== */
 let editId = null, draft = null, logY = calY, logM = calM, customOpen = false;
