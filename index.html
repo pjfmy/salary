@@ -2459,6 +2459,7 @@ html:not(#g) body .two.slog > .card{background:var(--pg-bg,var(--card));border:1
 #sform{scroll-margin-top:90px}
 html:not(#g) body .c2n button:first-child{width:auto!important;min-width:0;padding:0 14px!important;border-radius:999px!important}
 .stconn .sth .btn{white-space:nowrap}
+html:not(#g) body #tmBox .stconn{background:none;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0!important;margin:0 0 14px}
 html:not(#g) body #main .hm{min-height:0!important;padding-bottom:0!important;margin-bottom:0}
 html:not(#g) body #main .hm>.hm-bar:first-child{margin-top:0!important;margin-bottom:16px!important;min-height:0!important}
 html:not(#g) body #main .hm .hm-back svg{width:20px!important;height:20px!important;flex:none}
@@ -2538,6 +2539,20 @@ html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(v
 <style id="pj-fast">
 /* speed: the small buttons repeated on every card / row had their own blur layer (100+ on Home). Their fill stays, only the extra blur is gone. */
 html:not(#g) body :is(.hm-dots,.hf .hm-btn,.hc .hm-btn,.limgs .btn){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+</style>
+<style>
+#tmPage{position:fixed;inset:0;z-index:99990;overflow:auto;box-sizing:border-box;padding:84px 14px 32px;background:var(--paper)}
+html:not(#g) body #tmPage{background:var(--g-aurora),var(--g-base)}
+.tm-wrap{margin:0 auto}
+.tm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.tm-top h1{margin:0}
+html:not(#g) body #tmPage .tm-x{flex:none;display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tm-x svg{width:18px;height:18px}
+html[data-timer] body{overflow:hidden}
+html[data-timer] body nav{display:none!important}
+html[data-timer] body #layoutbar.layoutbar{z-index:99991!important}
+html[data-timer]:not(.ah-off) body #layoutbar.layoutbar.ah-hide{transform:translateX(-50%)!important}
+html[data-timer] body .stoast{z-index:99993}
 </style>
 </head><body>
 <div class="app">
@@ -2835,7 +2850,6 @@ function toggleBreak(){
   if (s.breakAt) { s.breakMs += Date.now() - s.breakAt; (s.brk = s.brk || []).push([s.breakAt, Date.now()]); s.breakAt = null; } else s.breakAt = Date.now();
   persist(); render();
 }
-const headClock = () => { openShift() ? clockOut() : clockIn(); };
 
 /* ===== toast ===== */
 function toast(t, undo){
@@ -2854,15 +2868,15 @@ const ICONS = {
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>') };
 function renderBar(){
   $("layoutbar").innerHTML = `<span class="brand">pjfmy</span><button class="btn small alt" id="loadPill" onclick="loadFromFile()" hidden>Load saved data</button><span class="clock" id="clock">${nowText()}</span>` +
-    (`<span class="pomowrap" id="pomoWrap"><button type="button" id="pomoBtn" onclick="headClock()">${svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 2)}<span class="pn"></span></button></span>`) +
+    (`<span class="pomowrap" id="pomoWrap"><button type="button" id="pomoBtn" aria-haspopup="dialog" onclick="openTimer()">${svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 2)}<span class="pn"></span></button></span>`) +
     `<span class="themes"><button type="button" class="hb" id="modeBtn" title="Mode" aria-label="Mode" aria-haspopup="menu" onclick="hbMode(event)">${store.theme === "light" ? ICONS.sun : ICONS.moon}</button></span>`;
   paintClockBtn(); indicators();
 }
 function paintClockBtn(){
   const b = $("pomoBtn"); if (!b) return; const s = openShift();
   b.className = s ? (s.breakAt ? "brk" : "focus") : "";
-  const t = s ? (s.breakAt ? "On break" : dur(paidMs(s))) : "Clock in";
-  b.querySelector(".pn").textContent = t; b.title = s ? "Clock out" : "Clock in"; b.setAttribute("aria-label", b.title);
+  const t = s ? (s.breakAt ? "On break" : dur(paidMs(s))) : "My salary count";
+  b.querySelector(".pn").textContent = t; b.title = "My salary count"; b.setAttribute("aria-label", b.title);
 }
 const menuClose = () => { const m = $("hmenu"); if (m) m.remove(); };
 function menu(e, items){
@@ -2883,6 +2897,7 @@ function setLayout(split){
 }
 function target(p){ const L = store.layout; if (L.split) return L.a === p ? $("bodyA") : L.b === p ? $("bodyB") : null; return L.a === p ? $("paneA") : null; }
 function go(p){
+  closeTimer();
   if (p === "home") homeView = "root";
   if (p !== "saving") { stOn = false; stPicked.clear(); const sb = document.getElementById("stSelBar"); if (sb) sb.remove(); }
   const L = store.layout;
@@ -2908,7 +2923,7 @@ function render(){
     $("stage").innerHTML = `<div class="split cols" id="split">${pane("a", "flex:0 0 " + L.size + "%")}<div class="divider" role="separator" tabindex="0" aria-label="Drag to resize the two panes" onpointerdown="startDrag(event)" onkeydown="dividerKey(event)" ondblclick="setSize(50)"></div>${pane("b", "flex:1 1 0")}</div>`;
   }
   drawPage(L.a); if (L.split) drawPage(L.b);
-  markNav(); renderWidget(); paintClockBtn(); indicators();
+  markNav(); renderWidget(); paintClockBtn(); paintTimer(); indicators();
 }
 const drawPage = p => ({ home: renderHome, calendar: renderCalendar, log: renderLog, saving: renderSaving, trash: renderTrash }[p])();
 
@@ -2951,7 +2966,8 @@ function liveValues(){
 let homeView = "root";
 function openFolderView(f){ homeView = f; render(); window.scrollTo(0, 0); }
 /* the same path bar and big folder cards as the pjfmy Home */
-const backHead = t => `<div class="hm"><div class="hm-bar"><button type="button" class="hm-back" onclick="openFolderView('root')" aria-label="Back" title="Back">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path" role="navigation" aria-label="Path"><button type="button" onclick="openFolderView('root')">Home</button><span>\u203A</span><button type="button" class="cur">${t}</button></div><span class="hm-sp"></span></div></div><h1>${t}</h1>`;
+/* path follows the folder it was moved to, like Loans: Home > folder > name */
+const backHead = (id, t) => `<div class="hm">${hBar(hBIn(id), t)}</div>`;
 const folder = (f, color, name, note, left, right) => `<div class="hf" style="--hc:${color}" role="button" tabindex="0" onclick="openFolderView('${f}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFolderView('${f}')}"><div class="hf-n">${name}</div><div class="hf-f"><em class="hf-i">${note}</em><div class="hf-m"><span>${left}</span><span>${right}</span></div></div></div>`;
 
 /* ===== Home = folders, notes and Loans : the same look as the pjfmy Home ===== */
@@ -3319,18 +3335,43 @@ function renderHome(){
     v.innerHTML = `${phoneNote()}<div class="hm"><div class="hm-bar"><div class="hm-path" role="navigation" aria-label="Path"><button type="button" class="cur">Home</button></div><span class="hm-sp"></span></div><div class="hm-sec">Folders <b>2</b></div><div class="hm-grid sfolders">${folder("count", "#4FC9A0", "My salary count", o ? (o.breakAt ? "On break" : "Working now") : "Clock in, break, clock out", MONTHS[n.getMonth()], rm(m.rm) + " earned")}${folder("used", "#8B80E8", "My salary used", k + (k === 1 ? " record" : " records"), "Balance", signed(balanceAll()))}</div></div>`;
     return;
   }
-  const s = openShift(), x = liveValues(), n = new Date(), list = inMonth(n.getFullYear(), n.getMonth()), d = days(list), t = total(list);
-  const title = s ? (s.breakAt ? "On break" : "You are clocked in") : "Ready to start";
-  const acts = s ? `<button type="button" class="btn small" onclick="toggleBreak()">${s.breakAt ? "End break" : "Start break"}</button><button type="button" class="btn alt" onclick="clockOut()">Clock out</button>` : `<button type="button" class="btn alt" onclick="clockIn()">Clock in</button>`;
-  const stale = s && Date.now() - s.start > 20 * 36e5 ? `<p class="msg err">This shift started ${fmtFull(s.start)}. If you forgot to clock out, open Log and edit it.</p>` : "";
-  v.innerHTML = `${backHead("My salary count")}${phoneNote()}
-    <div class="card stconn"><div class="sth"><h2>${title}</h2><div class="acts">${acts}</div></div>${stale}
-      <p class="slbl">Earned today</p><div class="sbig" data-live="rm">${x.rm}</div>
-      ${kv("Clock in", x.in, "in")}${kv("Clock out", x.out, "out")}${kv("Break", x.br, "br")}${kv("Worked", x.hrs, "hrs")}${kv("Rate", "RM " + (s ? s.rate : store.rate) + " per hour")}</div>
+  v.innerHTML = `${backHead("count", "My salary count")}${phoneNote()}${countBody()}`;
+}
+
+/* everything inside My salary count: also shown by the header button */
+function countBody(){
+  const x = liveValues(), n = new Date(), list = inMonth(n.getFullYear(), n.getMonth()), d = days(list), t = total(list);
+  return `
+    ${timerCard()}
     <div class="card stover"><div class="tr-head"><div><h2>${MONTHS[n.getMonth()]} ${n.getFullYear()}</h2><p class="stbig"><b class="stbigv" data-live="mrm">${x.mrm}</b> earned</p></div><button type="button" class="btn small" onclick="go('calendar')">Calendar</button></div>
       <div class="sgrid"><div><small>Total hours</small><b data-live="mh">${x.mh}</b></div><div><small>Days worked</small><b>${d}</b></div><div><small>Average per day</small><b>${rm(d ? t.rm / d : 0)}</b></div></div></div>
     ${todayList().length ? `<div class="card"><h2>Today</h2>${todayList().map(q => shiftRow(q, "editShift('" + q.id + "')", true)).join("")}</div>` : ""}`;
 }
+
+function timerCard(){
+  const s = openShift(), x = liveValues();
+  const title = s ? (s.breakAt ? "On break" : "You are clocked in") : "Ready to start";
+  const acts = s ? `<button type="button" class="btn small" onclick="toggleBreak()">${s.breakAt ? "End break" : "Start break"}</button><button type="button" class="btn alt" onclick="clockOut()">Clock out</button>` : `<button type="button" class="btn alt" onclick="clockIn()">Clock in</button>`;
+  const stale = s && Date.now() - s.start > 20 * 36e5 ? `<p class="msg err">This shift started ${fmtFull(s.start)}. If you forgot to clock out, open Log and edit it.</p>` : "";
+  return `<div class="card stconn"><div class="sth"><h2>${title}</h2><div class="acts">${acts}</div></div>${stale}
+      <p class="slbl">Earned today</p><div class="sbig" data-live="rm">${x.rm}</div>
+      ${kv("Clock in", x.in, "in")}${kv("Clock out", x.out, "out")}${kv("Break", x.br, "br")}${kv("Worked", x.hrs, "hrs")}${kv("Rate", "RM " + (s ? s.rate : store.rate) + " per hour")}</div>`;
+}
+/* the header button opens a full page under the header; it shows the same card and data as My salary count */
+function openTimer(){
+  if ($("tmPage")) return closeTimer();
+  menuClose(); const d = document.createElement("div"); d.id = "tmPage"; d.setAttribute("role", "region"); d.setAttribute("aria-label", "My salary count");
+  document.body.appendChild(d); document.documentElement.setAttribute("data-timer", "1"); paintTimer(); paintClockBtn();
+}
+function closeTimer(){ const d = $("tmPage"); if (!d) return; d.remove(); document.documentElement.removeAttribute("data-timer"); paintClockBtn(); }
+function paintTimer(){
+  const d = $("tmPage"); if (!d) return;
+  const bar = $("layoutbar"); d.style.paddingTop = Math.max(84, bar ? bar.offsetTop + bar.offsetHeight + 16 : 0) + "px";   /* start below the header */
+  const top = d.scrollTop;
+  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="tm-top"><h1>My salary count</h1><button type="button" class="tm-x" aria-label="Close" title="Close" onclick="closeTimer()">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 2)}</button></div>${phoneNote()}${countBody()}</div>`;
+  d.scrollTop = top;
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hdlg")) closeTimer(); });
 
 const phoneNote = () => !PHONE ? "" : (safetyOK ? "" : `<p class="msg err">This phone browser is not keeping your changes. Press Send to PC before you close this page.</p>`) + (dirty() ? `<div class="row" style="margin-bottom:16px"><span class="muted">You have changes not sent to your PC.</span><button type="button" class="btn small alt" onclick="sendToPc()">Send to PC</button></div>` : "");
 
@@ -3381,7 +3422,7 @@ function renderUsed(v){
   const d = mDraft, isIn = d.type === "in", prev = new Date(uY, uM - 1, 1), now = new Date();
   const counted = (y, m) => MONTHS[m] + " " + rm(total(inMonth(y, m)).rm), p = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const radio = (on, fn, label, color) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? "on" : ""}" onclick="${fn}">${color ? `<i style="background:${color}"></i>` : ""}${label}</button>`;
-  v.innerHTML = `${backHead("My salary used")}${phoneNote()}
+  v.innerHTML = `${backHead("used", "My salary used")}${phoneNote()}
     <div class="card stconn"><div class="sth"><h2>${MONTHS[uM]} ${uY}</h2><div class="acts"><button type="button" class="btn small" onclick="usedNav(-1)" aria-label="Previous month">&lsaquo;</button><button type="button" class="btn small" onclick="usedNav(1)" aria-label="Next month">&rsaquo;</button></div></div>
       <p class="slbl">Money left at the end of this month</p><div class="sbig${left < 0 ? " neg" : ""}">${signed(left)}</div>
       ${kv("Carried over", signed(carried))}${kv("Received", "+ " + rm(got))}${kv("Used", "\u2212 " + rm(used))}
