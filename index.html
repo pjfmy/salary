@@ -3376,7 +3376,7 @@ function paintTimer(){
   const d = $("tmPage"); if (!d) return;
   const bar = $("layoutbar"); d.style.paddingTop = Math.max(84, bar ? bar.offsetTop + bar.offsetHeight + 16 : 0) + "px";   /* start below the header */
   const top = d.scrollTop;
-  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="wstrip" id="tmWidget">${widgetHtml()}</div><div class="hm"><div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="closeTimer()">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path"><button type="button" class="cur">My salary count</button></div></div></div>${phoneNote()}${timerCard()}</div>`;
+  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="wstrip" id="tmWidget">${widgetHtml()}</div><div class="hm"><div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="closeTimer()">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path"><button type="button" class="cur">My salary count</button></div></div></div>${phoneNote()}${countBody()}</div>`;
   d.scrollTop = top;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hdlg")) closeTimer(); });
