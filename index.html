@@ -2553,6 +2553,10 @@ html[data-timer] body nav{display:none!important}
 html[data-timer] body #layoutbar.layoutbar{z-index:99991!important}
 html[data-timer]:not(.ah-off) body #layoutbar.layoutbar.ah-hide{transform:translateX(-50%)!important}
 html[data-timer] body .stoast{z-index:99993}
+html:not(#g) body #tmPage .hm{margin:0;padding:0}
+html:not(#g) body #tmPage #tmWidget{margin-bottom:22px}
+html:not(#g) body #tmPage .hm-back{display:inline-flex;align-items:center;justify-content:center;padding:0}
+html:not(#g) body #tmPage .hm-back svg{width:20px;height:20px}
 </style>
 </head><body>
 <div class="app">
@@ -2946,11 +2950,15 @@ const cShort = n => n >= 1000 ? String(Math.round(n)) : String(+n.toFixed(n % 1 
 const loanRow = x => `<div class="ev" onclick="stOpenRow('loan','${x.u.id}')"><i style="background:${x.e.amt > 0 ? "#2E9E6B" : "#D64545"}"></i><div><b class="${lCls(x.e.amt)}">${lSigned(x.e.amt)}</b><small>${esc(x.u.name)} · ${esc(x.f.name)}${x.e.calc ? " · " + esc(x.e.calc) : ""}</small>${x.e.text ? `<small class="snote">${esc(x.e.text)}</small>` : ""}</div></div>`;
 const shiftRow = (s, click, acts) => `<div class="ev" onclick="${click}"><i style="background:${s.end === null ? "#3A7BFF" : "#2E9E6B"}"></i><div><b>${rm(pay(s))} · ${dur(paidMs(s))}</b><small>${fmtDay(s.date)} · ${t12(s.start)} – ${s.end === null ? "working now" : t12(s.end)}</small><small>Break ${dur(breakOf(s))} · RM ${s.rate}/hour</small>${s.note ? `<small>${esc(s.note)}</small>` : ""}${acts ? `<div class="evact"><button type="button" class="btn small" onclick="event.stopPropagation();editShift('${s.id}')">Edit</button><button type="button" class="btn small danger" onclick="event.stopPropagation();delShift('${s.id}')">Delete</button></div>` : ""}</div></div>`;
 function renderWidget(){
+  const c = $("tmWidget"); if (c) c.innerHTML = widgetHtml();
   const w = $("widget"); if (!w) return; const L = store.layout, onCal = L.a === "calendar" || (L.split && L.b === "calendar");
   w.hidden = onCal; if (onCal) return;
+  w.innerHTML = widgetHtml();
+}
+function widgetHtml(){
   const l = todayList(), t = total(l), n = new Date();
   const text = openShift() ? "Working now: <b>" + dur(t.ms) + "</b> \u00b7 " + rm(t.rm) : l.length ? "Today: <b>" + dur(t.ms) + "</b> at work \u00b7 " + rm(t.rm) : "No work recorded today";
-  w.innerHTML = `<div class="wmin"><span>${n.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span><span class="wnext" onclick="wPick('${todayStr()}')">${text}</span><span class="wics"><button type="button" class="btn small wic" data-bell aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/></svg><i>${window.pjCount ? window.pjCount() : ""}</i></button></span></div>`;
+  return `<div class="wmin"><span>${n.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span><span class="wnext" onclick="wPick('${todayStr()}')">${text}</span><span class="wics"><button type="button" class="btn small wic" data-bell aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/></svg><i>${window.pjCount ? window.pjCount() : ""}</i></button></span></div>`;
 }
 function toggleWidget(){ store.widgetOpen = store.widgetOpen === false; persist(true); renderWidget(); }
 function wNav(d){ const x = new Date(wY, wM + d, 1); wY = x.getFullYear(); wM = x.getMonth(); renderWidget(); }
@@ -3368,7 +3376,7 @@ function paintTimer(){
   const d = $("tmPage"); if (!d) return;
   const bar = $("layoutbar"); d.style.paddingTop = Math.max(84, bar ? bar.offsetTop + bar.offsetHeight + 16 : 0) + "px";   /* start below the header */
   const top = d.scrollTop;
-  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="tm-top"><h1>My salary count</h1><button type="button" class="tm-x" aria-label="Close" title="Close" onclick="closeTimer()">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 2)}</button></div>${phoneNote()}${countBody()}</div>`;
+  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="wstrip" id="tmWidget">${widgetHtml()}</div><div class="hm"><div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="closeTimer()">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path"><button type="button" class="cur">My salary count</button></div></div></div>${phoneNote()}${timerCard()}</div>`;
   d.scrollTop = top;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hdlg")) closeTimer(); });
@@ -4417,8 +4425,8 @@ function qnClean(h){
   const place = () => { const bar = d.getElementById("layoutbar"); if (bar && rbtn.parentNode !== bar) bar.insertBefore(rbtn, bar.querySelector(":scope > .themes")); };
   const count = () => String(box.length || ""), rcount = () => String(days().filter(fresh).length || "");
   const set = (list, n) => list.forEach(b => { const i = b && b.querySelector("i"); if (i && i.textContent !== n) i.textContent = n; });
-  const paint = () => { set([btn, ...d.querySelectorAll("#widget [data-bell]")], count()); set([rbtn, ...d.querySelectorAll("#widget [data-rep]")], rcount()); };
-  d.addEventListener("click", e => { if (e.target.closest && e.target.closest("#widget [data-bell], #widget [data-rep]")) { e.stopPropagation(); menuClose(); open(e.target.closest("[data-rep]") ? "r" : "n"); } }, true);
+  const paint = () => { set([btn, ...d.querySelectorAll("#widget [data-bell], #tmWidget [data-bell]")], count()); set([rbtn, ...d.querySelectorAll("#widget [data-rep], #tmWidget [data-rep]")], rcount()); };
+  d.addEventListener("click", e => { if (e.target.closest && e.target.closest("#widget [data-bell], #widget [data-rep], #tmWidget [data-bell], #tmWidget [data-rep]")) { e.stopPropagation(); menuClose(); open(e.target.closest("[data-rep]") ? "r" : "n"); } }, true);
   window.pjCount = count; window.pjRepCount = rcount; window.pjNotify = notify;
   d.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   const css = d.createElement("style");
