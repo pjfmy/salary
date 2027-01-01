@@ -2541,17 +2541,38 @@ html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(v
 html:not(#g) body :is(.hm-dots,.hf .hm-btn,.hc .hm-btn,.limgs .btn){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 <style>
-#tmPage{position:fixed;inset:0;z-index:99990;overflow:auto;box-sizing:border-box;padding:84px 14px 32px;background:var(--paper)}
-html:not(#g) body #tmPage{background:var(--g-aurora),var(--g-base)}
+#tmPage{display:block}
+.stover.cnt .tr-head{flex-wrap:wrap;gap:10px}
+.stover.cnt .sgrid{margin-top:12px}
+.cnt-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cntnav{display:flex;align-items:center;gap:8px}
+.stover.cnt,.uhead,.lnotes{scroll-margin-top:90px}
+html:not(#g) body button.yg-bar{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:36px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font:700 1.05rem var(--head);text-align:left;cursor:pointer}
+html:not(#g):not(#h) body .card.cntlist{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px 20px}
+html:not(#g):not(#h) body .card.ywrap{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:16px 20px}
+.yg-bar svg{width:18px;height:18px;flex:none}
+.yg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 12px}
+.yg-head p{margin:0}
+.ygrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:600px){.ygrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html:not(#g):not(#h) body .ygrid button.yg{padding:8px;min-height:68px;min-width:0;border-radius:14px}html:not(#g) body .ygrid .yg b{font-size:.78rem;overflow-wrap:anywhere}}
+html:not(#g) body .ygrid button.yg{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;min-height:72px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;opacity:1}
+html:not(#g) body .ygrid button.yg:not(.has){color:var(--muted)}
+html:not(#g) body .ygrid button.yg.has{background:rgba(46,158,107,.22);border-color:rgba(46,158,107,.7)}
+html:not(#g) body .ygrid button.yg.has.spend{background:rgba(214,69,69,.2);border-color:rgba(214,69,69,.7)}
+html:not(#g) body .ygrid button.yg.on{box-shadow:inset 0 0 0 2px var(--blue)}
+.yg b{font-size:1rem}
+.yg small{color:var(--muted)}
+html[data-timer] body #main > #toprow,html[data-timer] body #main > #stage{display:none!important}
+
 .tm-wrap{margin:0 auto}
 .tm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .tm-top h1{margin:0}
 html:not(#g) body #tmPage .tm-x{flex:none;display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .tm-x svg{width:18px;height:18px}
-html[data-timer] body{overflow:hidden}
+
 html[data-timer] body nav{display:none!important}
-html[data-timer] body #layoutbar.layoutbar{z-index:99991!important}
-html[data-timer]:not(.ah-off) body #layoutbar.layoutbar.ah-hide{transform:translateX(-50%)!important}
+
+
 html[data-timer] body .stoast{z-index:99993}
 html:not(#g) body #tmPage .hm{margin:0;padding:0}
 html:not(#g) body #tmPage #tmWidget{margin-bottom:22px}
@@ -2901,7 +2922,7 @@ function setLayout(split){
 }
 function target(p){ const L = store.layout; if (L.split) return L.a === p ? $("bodyA") : L.b === p ? $("bodyB") : null; return L.a === p ? $("paneA") : null; }
 function go(p){
-  closeTimer();
+  usedOpen = false; cntOpen = false; lmReset(); closeTimer();
   if (p === "home") homeView = "root";
   if (p !== "saving") { stOn = false; stPicked.clear(); const sb = document.getElementById("stSelBar"); if (sb) sb.remove(); }
   const L = store.layout;
@@ -2972,7 +2993,7 @@ function liveValues(){
   return { in: l.length ? t12(l[0].start) : "–", out: openShift() ? "Working now" : l.length ? t12(Math.max(...l.map(s => s.end))) : "–", br: dur(t.br), hrs: dur(t.ms), rm: rm(t.rm), mh: dur(m.ms), mrm: rm(m.rm) };
 }
 let homeView = "root";
-function openFolderView(f){ homeView = f; render(); window.scrollTo(0, 0); }
+function openFolderView(f){ usedOpen = false; if (f === "used") { uY = new Date().getFullYear(); uM = new Date().getMonth(); } cntReset(); closeTimer(); homeView = f; render(); window.scrollTo(0, 0); }
 /* the same path bar and big folder cards as the pjfmy Home */
 /* path follows the folder it was moved to, like Loans: Home > folder > name */
 const backHead = (id, t) => `<div class="hm">${hBar(hBIn(id), t)}</div>`;
@@ -3212,7 +3233,7 @@ function lMut(fn, msg){
   const snap = JSON.stringify(store.loans); fn(); store.loansMod = Date.now(); persist(); render();
   if (msg) toast(msg, () => { store.loans = JSON.parse(snap); store.loansMod = Date.now(); persist(); render(); });
 }
-function lGo(f, u){ loanF = f; loanU = u; lDraft = null; lQ = ""; render(); window.scrollTo(0, 0); }
+function lGo(f, u){ lmReset(); loanF = f; loanU = u; lDraft = null; lQ = ""; render(); window.scrollTo(0, 0); }
 const crumbBar = (crumbs, back) => `<div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="${back}">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path" role="navigation" aria-label="Path">${crumbs.map((c, i) => (i ? "<span>\u203A</span>" : "") + `<button type="button" class="${i === crumbs.length - 1 ? "cur" : ""}"${i === crumbs.length - 1 ? "" : ` onclick="${c[1]}"`}>${esc(c[0])}</button>`).join("")}</div><span class="hm-sp"></span></div>`;
 function lNewNote(){
   const n = Date.now(), it = { id: uid(), kind: "note", name: "Untitled note", parent: noteId, lf: loanF, text: "", created: n, mod: n, ...cleanLook({}) };
@@ -3283,7 +3304,7 @@ function lAddEntry(){
   if (!(v > 0)) return err("Type an amount above 0, for example 500 + 200 - 50");
   if (!YMD.test(d.date)) return err("Choose a date.");
   const calc = /\d\s*[+\-−]\s*\d/.test(d.sum) ? d.sum.trim().slice(0, 120) : "", data = { text: d.text.trim().slice(0, 500), calc, amt: d.mode * v, date: d.date };
-  lDraft = Object.assign(lBlank(), { date: d.date, mode: d.mode });
+  lDraft = Object.assign(lBlank(), { date: d.date, mode: d.mode }); lmKey = null;
   lMut(() => { const old = d.edit && u.entries.find(e => e.id === d.edit); if (old) Object.assign(old, data); else u.entries.push(Object.assign({ id: uid() }, data)); });
 }
 function lEditEntry(id){
@@ -3303,6 +3324,20 @@ function lDelImg(i){ const u = lUsr(); lMut(() => { u.images.splice(i, 1); }, "P
 function lView(i){ const u = lUsr(); if (!u || !u.images[i]) return; const d = document.createElement("div"); d.className = "lbox"; d.innerHTML = `<img src="${u.images[i]}" alt="">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
 function lOld(){ try { const o = JSON.parse(lsGet("loan_notes") || "null"); return o && Array.isArray(o.folders) && o.folders.length ? o : null; } catch (e) { return null; } }
 function lImport(){ const o = lOld(); if (!o) return; lMut(() => { store.loans = cleanLoans({ folders: o.folders.map(f => ({ id: String(f.id).replace(/\W/g, "") || uid(), name: f.name, users: (f.users || []).map(u => ({ id: String(u.id).replace(/\W/g, "") || uid(), name: u.name, entries: (u.entries || []).map(e => ({ id: String(e.id).replace(/\W/g, "") || uid(), text: e.text, amt: e.amt, date: e.date })), images: u.images || [] })) })) }); }, "Imported your loan notes."); }
+var lmOpen = false, lmY = new Date().getFullYear(), lmKey = null;
+function lmReset(){ lmOpen = false; lmKey = null; lmY = new Date().getFullYear(); }
+function lmToggle(){ lmOpen = !lmOpen; render(); }
+function lmYear(d){ lmY += d; render(); }
+function lmPick(m){ lmKey = m === null ? null : lmY + "-" + pad(m + 1); render(); }
+const lmName = k => MONTHS[+k.slice(5, 7) - 1] + " " + k.slice(0, 4);
+function lmBar(u){
+  const sums = l => [l.filter(e => e.amt > 0), l.filter(e => e.amt < 0)].map(x => lBal({ entries: x }));
+  const yl = u.entries.filter(e => e.date.startsWith(lmY + "-")), y = sums(yl);
+  const tiles = MONTHS.map((name, i) => { const k = lmY + "-" + pad(i + 1), l = yl.filter(e => e.date.startsWith(k)), t = sums(l), on = k === lmKey;
+    return `<button type="button" class="yg${l.length ? " has" : ""}${on ? " on" : ""}" aria-pressed="${on}" onclick="lmPick(${i})"><span>${name.slice(0, 3)}</span><b>${l.length ? lSigned(lBal({ entries: l })).replace("RM ", "") : "–"}</b><small>${l.length ? l.length + (l.length === 1 ? " note" : " notes") : "&nbsp;"}</small></button>`; }).join("");
+  return `<div class="card ywrap"><button type="button" class="yg-bar" aria-expanded="${lmOpen}" onclick="lmToggle()"><span>Loan months · ${lmY}</span>${svg(lmOpen ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>', 2)}</button>
+    ${lmOpen ? `<div class="yg-head"><p class="muted">Added <b>${lSigned(y[0])}</b> · Taken off <b>${lSigned(y[1])}</b></p><div class="c2n"><button type="button" class="btn small" onclick="lmYear(-1)" aria-label="Previous year">&lsaquo;</button><button type="button" class="btn small" onclick="lmYear(1)" aria-label="Next year">&rsaquo;</button></div></div><div class="ygrid">${tiles}</div>` : ""}</div>`;
+}
 function renderLoans(v){
   const it = hById(noteId); if (!it || it.kind !== "loans") { homeView = "root"; return renderHomeRoot(v); }
   if (loanF && !lFol(loanF)) loanF = loanU = null; if (loanU && !lUsr()) loanU = null;
@@ -3313,17 +3348,18 @@ function renderLoans(v){
   if (u) {
     if (!lDraft) lDraft = lBlank();
     const d = lDraft, b = lBal(u), radio = (on, fn, label, color) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? "on" : ""}" onclick="${fn}"><i style="background:${color}"></i>${label}</button>`;
-    const rows = u.entries.slice().sort((a, c) => c.date.localeCompare(a.date) || c.id.localeCompare(a.id));
+    const rows = u.entries.filter(e => !lmKey || e.date.startsWith(lmKey)).sort((a, c) => c.date.localeCompare(a.date) || c.id.localeCompare(a.id));
     v.innerHTML = `${phoneNote()}<div class="hm">${bar}</div>
+      ${lmBar(u)}
       <div class="card stconn"><div class="sth"><h2>${esc(u.name)}</h2></div><p class="slbl">Balance so far</p><div class="sbig${b < 0 ? " neg" : ""}">${lAmt(b)}</div></div>
-      <div class="two slog"${rows.length ? "" : ' style="grid-template-columns:minmax(0,1fr)"'}><div class="card" id="lform"><h2>${d.edit ? "Edit note" : "Add note"}</h2>
+      <div class="two slog"${rows.length || lmKey ? "" : ' style="grid-template-columns:minmax(0,1fr)"'}><div class="card" id="lform"><h2>${d.edit ? "Edit note" : "Add note"}</h2>
         <div class="field"><div class="evtypes" role="radiogroup" aria-label="Type">${radio(d.mode > 0, "lMode(1)", "+", "#2E9E6B")}${radio(d.mode < 0, "lMode(-1)", "−", "#D64545")}</div></div>
         <div class="field"><label for="l_sum">Amount (RM)</label><input id="l_sum" class="lcalc" type="text" autocomplete="off" placeholder="0.00  or  500 + 200 - 50" value="${esc(d.sum)}" oninput="lPrev()" onkeydown="if(event.key==='Enter')lAddEntry()"></div>
         <div class="field"><label for="l_date">Date</label><input id="l_date" type="date" value="${esc(d.date)}" onchange="lKeep()"></div>
         <div class="field"><label for="l_text">Note</label><textarea id="l_text" rows="3" placeholder="Write something…" oninput="lKeep()">${esc(d.text)}</textarea></div>
         <p class="shint" id="l_prev">${esc(lPreview())}</p><p class="msg err" id="l_msg" hidden></p>
         <div class="row" style="justify-content:flex-end">${d.edit ? `<button type="button" class="btn small" onclick="lCancel()">Cancel</button>` : ""}<button type="button" class="btn alt" onclick="lAddEntry()">${d.edit ? "Save changes" : "Add note"}</button></div></div>
-      ${rows.length ? `<div class="card"><h2>Notes</h2>${rows.map(e => `<div class="ev"><i style="background:${e.amt > 0 ? "#2E9E6B" : "#D64545"}"></i><div><b class="${lCls(e.amt)}">${lSigned(e.amt)}</b><small>${fmtDay(e.date)}${e.calc ? " \u00b7 " + esc(e.calc) : ""}</small>${e.text ? `<small class="snote">${esc(e.text)}</small>` : ""}<div class="evact"><button type="button" class="btn small" onclick="lEditEntry('${e.id}')">Edit</button><button type="button" class="btn small danger" onclick="lDelEntry('${e.id}')">Delete</button></div></div></div>`).join("")}</div>` : ""}</div>
+      ${rows.length || lmKey ? `<div class="card lnotes"><div class="sth"><h2>${lmKey ? "Notes in " + lmName(lmKey) : "Notes"}</h2>${lmKey ? `<button type="button" class="btn small" onclick="lmPick(null)">Show all</button>` : ""}</div>${rows.length ? "" : `<p class="muted">No notes this month.</p>`}${rows.map(e => `<div class="ev"><i style="background:${e.amt > 0 ? "#2E9E6B" : "#D64545"}"></i><div><b class="${lCls(e.amt)}">${lSigned(e.amt)}</b><small>${fmtDay(e.date)}${e.calc ? " \u00b7 " + esc(e.calc) : ""}</small>${e.text ? `<small class="snote">${esc(e.text)}</small>` : ""}<div class="evact"><button type="button" class="btn small" onclick="lEditEntry('${e.id}')">Edit</button><button type="button" class="btn small danger" onclick="lDelEntry('${e.id}')">Delete</button></div></div></div>`).join("")}</div>` : ""}</div>
       ${u.images.length ? `<div class="card"><div class="sth"><h2>Pictures</h2></div>
         <div class="limgs">${u.images.map((s, i) => `<div><img src="${s}" alt="" onclick="lView(${i})"><button type="button" class="btn small danger" aria-label="Remove picture" onclick="lDelImg(${i})">\u00d7</button></div>`).join("")}</div></div>` : ""}`;
     return;
@@ -3347,13 +3383,27 @@ function renderHome(){
 }
 
 /* everything inside My salary count: also shown by the header button */
+let cntY = new Date().getFullYear(), cntM = new Date().getMonth();
+function cntGo(y, m){ const x = new Date(y, m, 1); cntY = x.getFullYear(); cntM = x.getMonth(); render(); }
+function cntPick(m){ cntGo(cntY, m); }
+var cntOpen = false;
+function cntToggle(){ cntOpen = !cntOpen; render(); }
+function cntReset(){ cntOpen = false; const n = new Date(); cntY = n.getFullYear(); cntM = n.getMonth(); }
 function countBody(){
-  const x = liveValues(), n = new Date(), list = inMonth(n.getFullYear(), n.getMonth()), d = days(list), t = total(list);
+  const x = liveValues(), n = new Date(), now = cntY === n.getFullYear() && cntM === n.getMonth(), list = inMonth(cntY, cntM), d = days(list), t = total(list);
+  const tiles = MONTHS.map((name, m) => { const l = inMonth(cntY, m), sum = total(l), c = days(l), on = m === cntM;
+    return `<button type="button" class="yg${l.length ? " has" : ""}${on ? " on" : ""}" aria-pressed="${on}" onclick="cntPick(${m})"><span>${name.slice(0, 3)}</span><b>${l.length ? rm(sum.rm) : "–"}</b><small>${l.length ? c + (c === 1 ? " day" : " days") : "&nbsp;"}</small></button>`; }).join("");
+  const yl = store.shifts.filter(q => q.date.startsWith(cntY + "-")), yr = total(yl), yd = days(yl);
   return `
+    <div class="card ywrap"><button type="button" class="yg-bar" aria-expanded="${cntOpen}" onclick="cntToggle()"><span>Worked days · ${cntY}</span>${svg(cntOpen ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>', 2)}</button>
+      ${cntOpen ? `<div class="yg-head"><p class="muted">${yd} ${yd === 1 ? "day" : "days"} · ${dur(yr.ms)} · <b>${rm(yr.rm)}</b></p><div class="c2n"><button type="button" class="btn small" onclick="cntGo(cntY - 1, cntM)" aria-label="Previous year">&lsaquo;</button><button type="button" class="btn small" onclick="cntGo(cntY + 1, cntM)" aria-label="Next year">&rsaquo;</button></div></div>
+      <div class="ygrid">${tiles}</div>` : ""}</div>
     ${timerCard()}
-    <div class="card stover"><div class="tr-head"><div><h2>${MONTHS[n.getMonth()]} ${n.getFullYear()}</h2><p class="stbig"><b class="stbigv" data-live="mrm">${x.mrm}</b> earned</p></div><button type="button" class="btn small" onclick="go('calendar')">Calendar</button></div>
-      <div class="sgrid"><div><small>Total hours</small><b data-live="mh">${x.mh}</b></div><div><small>Days worked</small><b>${d}</b></div><div><small>Average per day</small><b>${rm(d ? t.rm / d : 0)}</b></div></div></div>
-    ${todayList().length ? `<div class="card"><h2>Today</h2>${todayList().map(q => shiftRow(q, "editShift('" + q.id + "')", true)).join("")}</div>` : ""}`;
+    <div class="card stover cnt"><div class="cnt-row"><h2>${MONTHS[cntM]} ${cntY}</h2><button type="button" class="btn small" onclick="go('calendar')">Calendar</button></div>
+      <p class="stbig"><b class="stbigv"${now ? ' data-live="mrm"' : ""}>${now ? x.mrm : rm(t.rm)}</b> earned</p>
+      <div class="sgrid"><div><small>Total hours</small><b${now ? ' data-live="mh"' : ""}>${now ? x.mh : dur(t.ms)}</b></div><div><small>Days worked</small><b>${d}</b></div><div><small>Average per day</small><b>${rm(d ? t.rm / d : 0)}</b></div></div></div>
+    <div class="card cntlist"><h2>Entries in ${MONTHS[cntM]}</h2>${list.length ? sorted(list).map(q => shiftRow(q, "editShift('" + q.id + "')", true)).join("") : `<p class="muted">No entries this month.</p>`}</div>
+`;
 }
 
 function timerCard(){
@@ -3369,15 +3419,14 @@ function timerCard(){
 function openTimer(){
   if ($("tmPage")) return closeTimer();
   menuClose(); const d = document.createElement("div"); d.id = "tmPage"; d.setAttribute("role", "region"); d.setAttribute("aria-label", "My salary count");
-  document.body.appendChild(d); document.documentElement.setAttribute("data-timer", "1"); paintTimer(); paintClockBtn();
+  cntReset(); tmBack = window.scrollY; $("main").appendChild(d); document.documentElement.setAttribute("data-timer", "1"); paintTimer(); paintClockBtn(); window.scrollTo({ top: 0, behavior: "instant" });
 }
-function closeTimer(){ const d = $("tmPage"); if (!d) return; d.remove(); document.documentElement.removeAttribute("data-timer"); paintClockBtn(); }
+let tmBack = 0;
+function closeTimer(){ const d = $("tmPage"); if (!d) return; d.remove(); document.documentElement.removeAttribute("data-timer"); paintClockBtn(); window.scrollTo({ top: tmBack, behavior: "instant" }); }
 function paintTimer(){
   const d = $("tmPage"); if (!d) return;
-  const bar = $("layoutbar"); d.style.paddingTop = Math.max(84, bar ? bar.offsetTop + bar.offsetHeight + 16 : 0) + "px";   /* start below the header */
-  const top = d.scrollTop;
-  d.innerHTML = `<div class="tm-wrap" style="max-width:${$("stage").offsetWidth}px"><div class="wstrip" id="tmWidget">${widgetHtml()}</div><div class="hm"><div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="closeTimer()">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path"><button type="button" class="cur">My salary count</button></div></div></div>${phoneNote()}${countBody()}</div>`;
-  d.scrollTop = top;
+  d.innerHTML = `<div class="tm-wrap"><div class="wstrip" id="tmWidget">${widgetHtml()}</div><div class="hm"><div class="hm-bar"><button type="button" class="hm-back" aria-label="Back" title="Back" onclick="closeTimer()">${svg('<path d="M15 5l-7 7 7 7"/>', 2)}</button><div class="hm-path"><button type="button" class="cur">My salary count</button></div></div></div>${phoneNote()}${countBody()}</div>`;
+
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hdlg")) closeTimer(); });
 
@@ -3419,6 +3468,17 @@ function delMoney(id){
 function restoreMoney(id){ const m = store.money.find(x => x.id === id); if (!m) return; m.at = 0; m.mod = Date.now(); persist(); render(); }
 function foreverMoney(id){ if (!confirm("Delete this forever?")) return; store.gone[id] = Date.now(); store.money = store.money.filter(m => m.id !== id); persist(); render(); }
 const moneyName = m => m.type === "in" ? "Salary received" : CATS[m.cat][0];
+var usedOpen = false;
+function usedToggle(){ usedOpen = !usedOpen; render(); }
+function usedYear(d){ uY += d; render(); }
+function usedPick(m){ uM = m; render(); }
+function usedMonths(){
+  const yl = liveMoney().filter(m => m.date.startsWith(uY + "-")), sums = l => [sumOf(l.filter(m => m.type === "out")), sumOf(l.filter(m => m.type === "in"))], y = sums(yl);
+  const tiles = MONTHS.map((name, i) => { const l = yl.filter(m => m.date.startsWith(uY + "-" + pad(i + 1))), t = sums(l), on = i === uM;
+    return `<button type="button" class="yg${l.length ? " has" : ""}${t[0] > 0 ? " spend" : ""}${on ? " on" : ""}" aria-pressed="${on}" onclick="usedPick(${i})"><span>${name.slice(0, 3)}</span><b>${l.length ? "\u2212 " + rm(t[0]).replace("RM ", "") : "–"}</b><small>${l.length ? "+ " + rm(t[1]).replace("RM ", "") : "&nbsp;"}</small></button>`; }).join("");
+  return `<div class="card ywrap"><button type="button" class="yg-bar" aria-expanded="${usedOpen}" onclick="usedToggle()"><span>Money used · ${uY}</span>${svg(usedOpen ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>', 2)}</button>
+    ${usedOpen ? `<div class="yg-head"><p class="muted">Used <b>${rm(y[0])}</b> · Received <b>${rm(y[1])}</b></p><div class="c2n"><button type="button" class="btn small" onclick="usedYear(-1)" aria-label="Previous year">&lsaquo;</button><button type="button" class="btn small" onclick="usedYear(1)" aria-label="Next year">&rsaquo;</button></div></div><div class="ygrid">${tiles}</div>` : ""}</div>`;
+}
 function renderUsed(v){
   if (!mDraft) mDraft = newMoney(liveMoney().some(m => m.type === "in") ? "out" : "in");
   const key = uY + "-" + pad(uM + 1), all = liveMoney(), month = all.filter(m => m.date.startsWith(key));
@@ -3431,7 +3491,8 @@ function renderUsed(v){
   const counted = (y, m) => MONTHS[m] + " " + rm(total(inMonth(y, m)).rm), p = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const radio = (on, fn, label, color) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? "on" : ""}" onclick="${fn}">${color ? `<i style="background:${color}"></i>` : ""}${label}</button>`;
   v.innerHTML = `${backHead("used", "My salary used")}${phoneNote()}
-    <div class="card stconn"><div class="sth"><h2>${MONTHS[uM]} ${uY}</h2><div class="acts"><button type="button" class="btn small" onclick="usedNav(-1)" aria-label="Previous month">&lsaquo;</button><button type="button" class="btn small" onclick="usedNav(1)" aria-label="Next month">&rsaquo;</button></div></div>
+    ${usedMonths()}
+    <div class="card stconn uhead"><div class="sth"><h2>${MONTHS[uM]} ${uY}</h2><div class="acts"><button type="button" class="btn small" onclick="usedNav(-1)" aria-label="Previous month">&lsaquo;</button><button type="button" class="btn small" onclick="usedNav(1)" aria-label="Next month">&rsaquo;</button></div></div>
       <p class="slbl">Money left at the end of this month</p><div class="sbig${left < 0 ? " neg" : ""}">${signed(left)}</div>
       ${kv("Carried over", signed(carried))}${kv("Received", "+ " + rm(got))}${kv("Used", "\u2212 " + rm(used))}
       ${cats.length ? `<div class="stbar2" style="margin-top:14px">${cats.map(c => `<i title="${CATS[c[0]][0]}" style="flex:${c[1]};background:${CATS[c[0]][1]}"></i>`).join("")}</div><div class="stleg">${cats.map(c => `<div><i style="background:${CATS[c[0]][1]}"></i><span>${CATS[c[0]][0]}<small>${rm(c[1])} \u00b7 ${Math.round(c[1] / used * 100)}%</small></span></div>`).join("")}</div>` : ""}</div>
@@ -3464,7 +3525,7 @@ function renderCalendar(){
   const lm = [...ld].filter(([d]) => d.startsWith(mk)).reduce((a, [, x]) => ({ pos: a.pos + x.pos, neg: a.neg + x.neg }), { pos: 0, neg: 0 }), lsel = (ld.get(calSel) || { pos: 0, neg: 0, list: [] }), lt = lTot();
   v.innerHTML = `<h1>Calendar</h1>
     <div class="cal2"><div class="cal2-main">
-      <div class="c2h"><div><h2>${MONTHS[calM]} ${calY}</h2><small>${days(list)} days · ${dur(m.ms)} · ${rm(m.rm)}</small><small class="cloans">Loans this month: <span class="lpos">+ ${rm(lm.pos)}</span> · <span class="lneg">\u2212 ${rm(lm.neg)}</span> · so far <b class="${lCls(lt)}">${lSigned(lt)}</b></small></div>
+      <div class="c2h"><div><h2>${MONTHS[calM]} ${calY}</h2><small>${days(list)} ${days(list) === 1 ? "day" : "days"} · ${dur(m.ms)} · ${rm(m.rm)}</small><small class="cloans">Loans this month: <span class="lpos">+ ${rm(lm.pos)}</span> · <span class="lneg">\u2212 ${rm(lm.neg)}</span> · so far <b class="${lCls(lt)}">${lSigned(lt)}</b></small></div>
         <div class="c2n"><button class="btn small" onclick="calToday()">Today</button><button class="btn small" onclick="calNav(-1)" aria-label="Previous month">&lsaquo;</button><button class="btn small" onclick="calNav(1)" aria-label="Next month">&rsaquo;</button></div></div>
       <div class="c2g sal">${cells}</div></div>
     <aside class="cal2-side"><div class="card big" id="evup"><div class="row"><h3>Work</h3><span class="c2cnt">${rm(total(sel).rm)}</span></div>
